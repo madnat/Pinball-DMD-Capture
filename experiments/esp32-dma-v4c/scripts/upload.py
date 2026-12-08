@@ -26,7 +26,16 @@ def main():
                                  'ttgo_tdisplay_attract_sequence', 'ttgo_tdisplay_rd_filter_compare', 'ttgo_tdisplay_filtered_validate',
                                  'ttgo_tdisplay_filtered_recovery', 'ttgo_tdisplay_filtered_recovery_slot20',
                                  'ttgo_tdisplay_dmd_replica', 'ttgo_tdisplay_dmd_replica_fault_test', 'ttgo_tdisplay_dmd_replica_continuous',
-                                 'ttgo_tdisplay_dmd_replica_freezy', 'ttgo_tdisplay_dmd_replica_ws'),
+                                 'ttgo_tdisplay_dmd_replica_freezy', 'ttgo_tdisplay_dmd_replica_ws',
+                                 'ttgo_tdisplay_dmd_replica_ws_lcd_off',
+                                 'ttgo_tdisplay_dmd_replica_ws_lcd_off_wifi_only',
+                                 'ttgo_tdisplay_dmd_replica_ws_phase_diag',
+                                 'ttgo_tdisplay_dmd_replica_ws_idle_display',
+                                 'ttgo_tdisplay_dmd_replica_power_compare',
+                                 'ttgo_tdisplay_dmd_replica_descriptor_trace',
+                                 'ttgo_tdisplay_dmd_replica_discard_compare',
+                                 'ttgo_tdisplay_dmd_replica_startup_gpio',
+                                 'ttgo_tdisplay_dmd_replica_gpio_loss_window'),
                         default='ttgo_tdisplay', help='PlatformIO firmware environment')
     parser.add_argument('--confirm-upload', action='store_true',
                         help='Required: confirm this invocation is an authorized flash')
