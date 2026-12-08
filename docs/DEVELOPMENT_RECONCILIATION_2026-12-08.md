@@ -36,7 +36,7 @@ Use the D1 MQTT snapshot for the latest cabinet-proven recognition and acquisiti
 
 ## Local validation
 
-PlatformIO 6.2.0, Espressif32 6.3.2, Arduino and esp32dev. Build command `pio run -d <project> -e <environment>`. For credential-dependent examples, populate the ignored local header from the supplied example for compilation. The standalone WS pattern test requires a local `dmd_ws_local.h` defining `DMD_WS_WIFI_PASSWORD` even for a compile-only check. Full command outputs remain under `DMDDecoder/validation`. Builds used local placeholder configuration and are separate from the archived cabinet binary.
+PlatformIO Core 6.1.13 for this reconciliation, Espressif32 6.3.2, Arduino and esp32dev. The archived cabinet flash used PlatformIO 6.2.0. Build command `pio run -d <project> -e <environment>`. For credential-dependent examples, populate the ignored local header from the supplied example for compilation. The standalone WS pattern test requires a local `dmd_ws_local.h` defining `DMD_WS_WIFI_PASSWORD` even for a compile-only check. Full command outputs remain under `DMDDecoder/validation`. Builds used local placeholder configuration and are separate from the archived cabinet binary.
 
 | Project and environment | RAM bytes | Flash bytes | Result |
 |---|---:|---:|---|
