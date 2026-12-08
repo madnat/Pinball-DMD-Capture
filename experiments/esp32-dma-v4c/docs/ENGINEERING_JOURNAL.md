@@ -2758,7 +2758,7 @@ Raw log `diagnostics/ttgo_serial_20261123_125637_486432+0000.txt` and
 its JSON sidecar were preserved. Log SHA-256
 `b804a108c4eb3d7aebe11a4d3a1c983b4103843310a702a91a4aa7b7dd6264f8`.
 
-Wi-Fi joined Loki. At ws://192.168.0.125:8765/dmd the client reported
+Wi-Fi joined Loki. At ws://192.0.2.1:8765/dmd the client reported
 three attempts, two transport connection failures and zero connections
 or frames sent. Two outbound frames were counted as offline drops.
 The continuous capture independently stopped after seven validated
@@ -2958,3 +2958,2279 @@ Callback entry itself was beyond 100 µs every time. The entry-to-observation
 interval includes callback execution and ISR/task return, so it is not a
 pure polling delay. These tests do not distinguish SPI hardware readiness,
 interrupt delivery, or driver work before invoking the callback.
+
+## 2026-11-24 — Fish Tales LCD on/off with live WebSocket (GMT)
+
+Source is the attract-sequence worktree at 334cd0b plus the LCD A/B working
+tree changes. Both builds used PlatformIO Core 6.1.13, espressif32 6.3.2,
+Arduino esp32dev and esptool 4.5.1. The same ignored Wi-Fi settings and
+Windows Freezy receiver were used. Capture timing, watchdog and 100 µs
+handover limit were retained. Wiring was inferred from the existing Fish
+Tales J603 setup. User confirmed the game was off with USB powered before
+each upload. Boot mode, WAITING and WebSocket readiness were verified
+from the serial log before the power-on prompt.
+
+Uploads used `python3 scripts/upload.py --environment ENV --port
+/dev/cu.usbserial-02073BE4 --confirm-upload`, with CP2104 10C4:EA60
+serial 02073BE4 verified. Both uploads verified flash data and reset via
+RTS. Captures used `python3 scripts/capture_continuous.py --port
+/dev/cu.usbserial-02073BE4 --duration SECONDS --reset --stop-file FILE` at
+115200 baud with an explicit RTS/EN reset. A1 used 240 s and ended on the
+stop file after the terminal snapshot. B1 used 420 s and closed on
+a serial read error. Both raw captures and JSON sidecars were preserved.
+
+| Item | SHA-256 |
+| --- | --- |
+| platformio.ini | ef458d9d983f225a10fb4d00928b33048844e8156ad75b6d264e1c9bdae9a665 |
+| src/replica_pipeline.h | cbf8f74846fa2a91f3055a0aa40f0c5a0d52d13666580059cb7cf485c73a0de7 |
+| src/continuous_state.h | 94603791b7a38ca5fc1c99e21a91df6692db139791c36542b8d0a7faa191dbf8 |
+| src/main.cpp | 744a7c752e0393c7fce2414c08840a25a15caf98e5d2f928cbe83e60135dc054 |
+| src/continuous_loop.h | 8938aa90b456454341f21561ec7e191cfe3802bf9b30596553e60bf599cab06f |
+| A app, ttgo_tdisplay_dmd_replica_ws | 6a65f82ad91f24583fbf2dca351be71961d055a7fa75be17cafe446b46d9f65c |
+| B app, ttgo_tdisplay_dmd_replica_ws_lcd_off | 793a05904b89ba1e93d80a2cdeca44c9e56c15ae66d83fda8054bac6fa175312 |
+
+- **A1.** `diagnostics/ttgo_continuous_20261124_132856_257010+0000.txt`
+  (SHA-256 `7120626da977afd1f841fe98aa02d1ef77bf0ab0795597b964d835b4ce028c3a`).
+  ALIGNED at 18.795416 s, max alignment 64 µs. Transaction 1, candidate 1
+  stopped with callback entry 100.204 µs and task observation 113.542 µs
+  from deadline start (240 MHz CPU). Max successful reopen 0 because none
+  completed. Final row/dots/bits 1/128/4096, SPI ESP_OK, CS-high dot audit
+  unreached. Zero completed refreshes, grayscale images, CRC records,
+  sent frames, reported recovery losses, or queue drops. WebSocket stayed
+  connected through the final report. No 60-second attract window.
+- **B1 initial attempt.** `diagnostics/ttgo_continuous_20261124_133037_728379+0000.txt`
+  (SHA-256 `499f80d716857f3eb506ae1c08f788a714244bcbc6922d25909219af63dbc43d`).
+  LCD off, WAITING, Wi-Fi and WebSocket ready, last status at 18.434979 s.
+  The serial read failed with errno 6, Device not configured, at 19.605 s.
+  The CP2104 port disappeared from macOS. No ALIGNED, transaction timing
+  or terminal handover snapshot was recorded. Last telemetry reported
+  zero refreshes, grayscale, sent frames, errors, losses and drops.
+  No grayscale CRC. The firmware outcome after the transport loss is unknown.
+- **B1 after USB restoration, pre-ready capture.** USB identity was verified
+  again. Retained the flashed B image and used the same 420 s raw capture
+  command with RTS reset and a new stop file. The port closed cleanly after
+  13.690 s on request. Raw `diagnostics/ttgo_continuous_20261124_133800_071969+0000.txt`,
+  SHA-256 `18ed512a333e85b43de9d6e7d69bf18232214bdceb8da277d6a096f91806d1dd`.
+  DMD clocks appeared immediately after ESP32 setup, before WS readiness
+  and before the host power-on cue. ALIGNED at 0.860457 s, max alignment
+  53 µs. Seven refreshes passed, max successful reopen 71 µs. Transaction
+  8 stopped with callback unobserved and final generation sample at
+  24,007 cycles (100.029 µs from deadline start at 240 MHz). Row/dots/bits
+  1/128/4096 and SPI ESP_OK. Two grayscale records with CRC 50ECE02F,
+  no reported capture losses or log losses, zero WS sends and two WS
+  offline drops. The receiver subsequently connected. This attempt does
+  not meet the pre-power-on WS-ready condition for the A/B comparison.
+- **B1, valid WS-ready power-on.** The user confirmed Fish Tales off. Kept
+  the verified B image loaded and reset by RTS with the same 420 s capture
+  command and a fresh stop file. The log showed LCD off, WAITING with zero
+  frames, and WS ready before the power-on cue. Raw
+  `diagnostics/ttgo_continuous_20261124_133844_140983+0000.txt`,
+  SHA-256 `4f330fe4c776cf4c54c40c15485723ff7b0a4a63016809111d1b83bea569fb87`.
+  ALIGNED at 17.468116 s, max alignment 56 µs. Transaction 1, candidate 1,
+  callback entry 90.429 µs and task observation 99.821 µs from the final
+  row ISR. The pre-CS-reopen deadline check stopped the run at 100.100 µs.
+  Row/dots/bits 1/128/4096, SPI ESP_OK, CS-high dot audit 0. No successful
+  reopen, grayscale image or CRC, WS send, reported capture loss, or queue
+  drop. WS remained ready. Capture ended on the stop file after 24.130 s
+  and closed the port. No 60-second attract window.
+- **A2.** Raw `diagnostics/ttgo_continuous_20261124_134034_795444+0000.txt`, SHA-256
+  `6086bf4a06d51e2cba9dc8d849802434d406a714928ace46b9ec8dff029daf7c`.
+  Capture duration 22.787 s, RTS reset, port closed True.
+  `DMD REPLICA enabled: LCD=ON; captureHost=1 SPI2; TFT SPI_PORT=3 VSPI/SPI3; ST7789 240x135 rotation=1; origin=56,51 scale=1,1; TFT_DMA=0`
+  `WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+  `CONT EVENT kind=ALIGNED us=15947559 episode=0 epoch=0 a=14606 b=2119 c=1 d=64`
+  `CONT HANDOVER_FAIL transaction=1 candidate=1 reason="SPI setup callback observed too late" handoverCycles=27058 cyclesPerUs=240 limitUs=100 rowExpected=1 rowObserved=1 dotExpected=128 dotObserved=128 csHighDotExpected=0 csHighDotObserved=-1 csHighDotSampled=0 bitsExpected=4096 bitsObserved=4096 bitsKnown=1 spiResult=0 deadlineStartCycle=3827454536 callbackEntryCycle=3827478393 generationSampleCycle=3827481594 callbackSeen=1`
+  `CONT STATUS us=21811120 state=STOPPED frames=0 gray=0 emitted=0 crcLost=0 Errors=0 Losses=0 Recoveries=0 FilteredRD=0 attempts=1 maxReopen=0 maxAlignment=64 binaryDrops=0 rendererDrops=0 staleBinary=0 eventLost=0 partial=0 partialDiscarded=0 LCDn=0 LCDcrc=00000000`
+  `WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+  Callback entry 99.404 µs, task sample 112.742 µs, failing handover 112.742 µs.
+- **B2.** Raw `diagnostics/ttgo_continuous_20261124_134212_489932+0000.txt`, SHA-256
+  `4957999842ca70b200019d9ae2ea0ed7c18dccacecaf141455a53872af1af1f4`.
+  Capture duration 20.793 s, RTS reset, port closed True.
+  `DMD REPLICA enabled: LCD=OFF; captureHost=1 SPI2`
+  `WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+  `CONT EVENT kind=ALIGNED us=14059086 episode=0 epoch=0 a=15376 b=2160 c=1 d=56`
+  `CONT HANDOVER_FAIL transaction=1 candidate=1 reason="deadline exceeded before CS reopen" handoverCycles=24039 cyclesPerUs=240 limitUs=100 rowExpected=1 rowObserved=1 dotExpected=128 dotObserved=128 csHighDotExpected=0 csHighDotObserved=0 csHighDotSampled=1 bitsExpected=4096 bitsObserved=4096 bitsKnown=1 spiResult=0 deadlineStartCycle=3374284638 callbackEntryCycle=3374306356 generationSampleCycle=3374308610 callbackSeen=1`
+  `CONT STATUS us=19416208 state=STOPPED frames=0 gray=0 emitted=0 crcLost=0 Errors=0 Losses=0 Recoveries=0 FilteredRD=0 attempts=1 maxReopen=0 maxAlignment=56 binaryDrops=0 rendererDrops=0 staleBinary=0 eventLost=0 partial=0 partialDiscarded=0 LCDn=0 LCDcrc=00000000`
+  `WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+  Callback entry 90.492 µs, task sample 99.883 µs, failing handover 100.162 µs.
+- **A3.** Raw `diagnostics/ttgo_continuous_20261124_134344_336040+0000.txt`, SHA-256
+  `53b9320c56644331d843d4ad766eebdccaeeb8fd04737b5042296012ed62453a`.
+  Capture duration 53.414 s, RTS reset, port closed True.
+  `DMD REPLICA enabled: LCD=ON; captureHost=1 SPI2; TFT SPI_PORT=3 VSPI/SPI3; ST7789 240x135 rotation=1; origin=56,51 scale=1,1; TFT_DMA=0`
+  `WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+  `CONT EVENT kind=ALIGNED us=46667484 episode=0 epoch=0 a=11826 b=2083 c=1 d=64`
+  `CONT HANDOVER_FAIL transaction=1 candidate=1 reason="SPI setup callback observed too late" handoverCycles=27250 cyclesPerUs=240 limitUs=100 rowExpected=1 rowObserved=1 dotExpected=128 dotObserved=128 csHighDotExpected=0 csHighDotObserved=-1 csHighDotSampled=0 bitsExpected=4096 bitsObserved=4096 bitsKnown=1 spiResult=0 deadlineStartCycle=2610229421 callbackEntryCycle=2610253440 generationSampleCycle=2610256671 callbackSeen=1`
+  `CONT STATUS us=52848133 state=STOPPED frames=0 gray=0 emitted=0 crcLost=0 Errors=0 Losses=0 Recoveries=0 FilteredRD=0 attempts=1 maxReopen=0 maxAlignment=64 binaryDrops=0 rendererDrops=0 staleBinary=0 eventLost=0 partial=0 partialDiscarded=0 LCDn=0 LCDcrc=00000000`
+  `WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+  Callback entry 100.079 µs, task sample 113.542 µs, failing handover 113.542 µs.
+- **B3.** Raw `diagnostics/ttgo_continuous_20261124_134548_096648+0000.txt`, SHA-256
+  `748db174458c8fe614f40ff17adfd72d809d64154ef2eaa4146d8b131c74d779`.
+  Capture duration 22.095 s, RTS reset, port closed True.
+  `DMD REPLICA enabled: LCD=OFF; captureHost=1 SPI2`
+  `WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+  `CONT EVENT kind=ALIGNED us=15303944 episode=0 epoch=0 a=11053 b=2112 c=1 d=56`
+  `CONT HANDOVER_FAIL transaction=1 candidate=1 reason="deadline exceeded before CS reopen" handoverCycles=24009 cyclesPerUs=240 limitUs=100 rowExpected=1 rowObserved=1 dotExpected=128 dotObserved=128 csHighDotExpected=0 csHighDotObserved=0 csHighDotSampled=1 bitsExpected=4096 bitsObserved=4096 bitsKnown=1 spiResult=0 deadlineStartCycle=3673166506 callbackEntryCycle=3673188194 generationSampleCycle=3673190448 callbackSeen=1`
+  `CONT STATUS us=20590969 state=STOPPED frames=0 gray=0 emitted=0 crcLost=0 Errors=0 Losses=0 Recoveries=0 FilteredRD=0 attempts=1 maxReopen=0 maxAlignment=56 binaryDrops=0 rendererDrops=0 staleBinary=0 eventLost=0 partial=0 partialDiscarded=0 LCDn=0 LCDcrc=00000000`
+  `WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+  Callback entry 90.367 µs, task sample 99.758 µs, failing handover 100.037 µs.
+
+The six valid trials alternated A1, B1, A2, B2, A3, B3, with WAITING and
+WS ready before the power-on cue. A2 through B3 used the same upload helper
+when switching variants and 420 s captures ended by a stop file. No successful
+reopens, grayscale frames, image sends, recoverable capture errors or reported
+record losses occurred in any valid trial. Terminal failures are separate
+from the recoverable error counter. Each had final row/dot/bit counts
+1/128/4096 and SPI ESP_OK. The three LCD-off attempts sampled zero CS-high
+dots; the LCD-on failures stopped before that audit.
+
+LCD off advanced callback entry by 8.9–9.8 µs and task observation by
+12.9–13.8 µs across the adjacent pairs. Every A run stopped on late task
+observation; every B run reached the pre-reopen deadline check and stopped
+9–39 CPU cycles late (0.0375–0.1625 µs). Transaction 1 failed in all six.
+There was no sustained capture window or live Windows frame to verify.
+The transport-aborted B1 and the pre-WS-ready reset attempt are retained
+separately. The next diagnostic is SPI queue-entry timing. No queue-entry
+instrumentation was added for this comparison.
+
+<!-- HANDOVER_ENTRY_20261124_BEGIN -->
+## 2026-11-24 — LCD-off first-handover-entry marker (GMT)
+
+Continued in the attract-sequence worktree at 334cd0b plus the preserved LCD A/B
+working changes. The user approved `handover entry` immediately before fastReopen
+after source inspection established there is no Core-1 queue call at transaction 1
+after ALIGNED: eight descriptors are queued during setup; normal requeue runs on
+Core 0 only after validation. These results are NOT queue-entry measurements.
+No descriptor queueing, capture settings, task placement, watchdog or Freezy
+configuration was changed. The v1.2a experiment and original V4c folder were untouched.
+
+Baseline: ttgo_tdisplay_dmd_replica_ws_lcd_off. All six valid prior A/B logs were
+hash-verified and archived with their sidecars, tracked working source/configuration,
+working-tree patch and private prior app image under
+`diagnostics/handover_entry_20261124_135725/baseline_private.zip`. Originals remain unchanged.
+Private firmware images may contain the local Wi-Fi password and remain ignored.
+No local credential file contents were printed or published.
+
+Instrumentation: one conditional CCOUNT read immediately before fastReopen for
+first handover. Store existing beforeWrite sample after the relevant decision;
+no extra pre-reopen CCOUNT read. Snapshot publication is after handover/SPI checks,
+using single-producer release/acquire; the existing Core-0 telemetry task prints
+CONT FIRST_HANDOVER once. No new serial, allocation, or lock in the handover path.
+The compiled fastReopen disassembly retains both >= budget checks and the
+CS write between them; no function calls are present in that IRAM routine.
+
+Comparability: setup/Arduino loop is checked on Core 1; SDK spi_slave.h states
+the SPI ISR executes on the core calling spi_slave_initialize. The row ISR is
+installed by the same loop task. Deadline, marker, callback entry and observation
+all use the same rsr.ccount helper. Startup confirms Core 1 and 240 MHz. Intervals
+use signed nearest modulo-2^32 differences over this sub-millisecond window,
+divided by cyclesPerUs=240; missing samples are invalid, not zero-time events.
+Negative entry-to-callback means callback entry PRECEDED handover entry.
+
+Build and tests: Core 6.1.13, espressif32 6.3.2, Arduino 2.0.9, esp32dev, esptool
+4.5.1. Instrumented LCD-off build PASS (RAM 68040, flash 882749 bytes). Wi-Fi-only
+comparison build PASS (RAM 66180, flash 743465). Existing host suite: 24/24 PASS
+before and after the client gate. Signed interval wrap/before-marker checks PASS.
+Core 1 interrupt watchdog remains enabled, 300 ms; both 100 us deadline checks
+are unchanged. Tool-version notice remains informational.
+
+Wi-Fi-only environment: ttgo_tdisplay_dmd_replica_ws_lcd_off_wifi_only inherits
+all LCD-off flags and adds DMD_WS_CLIENT_ENABLED=0. Only client creation is gated;
+Wi-Fi association, sender task, queues, priority and core remain. Ready evidence
+requires its disabled-client banner, wifi=1, ready=0, attempts=0, plus WAITING.
+Connected trials require wifi=1 ready=1 plus WAITING before the power-on cue.
+The user confirmed off/USB powered/Freezy running before each cycle and was cued
+only after readiness. Both authorized uploads verified CP2104 10C4:EA60 serial
+02073BE4 and flash hashes. Freezy configuration was left unchanged.
+
+Capture command: scripts/capture_continuous.py --port /dev/cu.usbserial-02073BE4
+--duration 420 --reset --stop-file UNIQUE, 115200 baud. Each failure retained
+six further seconds; each first successful handover monitored at least 60 seconds
+after the deferred snapshot before stop-file closure. All completed captures
+include startup and report port_closed=true. Counters below are last periodic
+samples, not synchronized terminal totals for runs that remain ACTIVE.
+
+| Run | Deadline → entry cycles / us | Entry → callback cycles / us | Callback → observation cycles / us | Observation → pre-check cycles / us | Transaction 1 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| connected1 | 24174 / 100.725000 | -2195 / -9.145833 | 3199 / 13.329167 | not reached | FAIL |
+| connected2 | 23751 / 98.962500 | -2195 / -9.145833 | 3199 / 13.329167 | not reached | FAIL |
+| connected3 | 25665 / 106.937500 | -3245 / -13.520833 | 4249 / 17.704167 | not reached | FAIL |
+| wifi_only1 | 17297 / 72.070833 | -2194 / -9.141667 | 3197 / 13.320833 | 66 / 0.275000 | PASS |
+| wifi_only2 | 17459 / 72.745833 | -2194 / -9.141667 | 3197 / 13.320833 | 66 / 0.275000 | PASS |
+| wifi_only3 | 17312 / 72.133333 | -2194 / -9.141667 | 3197 / 13.320833 | 66 / 0.275000 | PASS |
+
+Every recorded transaction 1 has row/dot/bit counts 1/128/4096 and SPI ESP_OK.
+Connected runs did not reach the pre-reopen audit; CS-high dots were unsampled.
+Wi-Fi-only successful handovers reached the audit with zero CS-high dots.
+
+### connected1 — `ttgo_continuous_20261124_135950_507288+0000.txt`
+
+SHA-256 `24a1ad8ea469bfd5b48a5eb6359bd2d5d7cdb5b6ce946cf23354c75d34c48959`; elapsed capture 37.23 s.
+ALIGNED: `CONT EVENT kind=ALIGNED us=30272041 episode=0 epoch=0 a=9751 b=2052 c=1 d=64`
+First handover: `CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=FAIL reason="SPI setup callback observed too late" cyclesPerUs=240 deadlineStartCycle=2970408464 handoverEntryCycle=2970432638 callbackEntryCycle=2970430443 generationSampleCycle=2970433642 finalPreReopenCycle=0 callbackSeen=1 preReopenReached=0 reopened=0 rowObserved=1 dotObserved=128 csHighDotObserved=-1 bitsObserved=4096 spiResult=0`
+Last CONT: `CONT STATUS us=36461916 state=STOPPED frames=0 gray=0 emitted=0 crcLost=0 Errors=0 Losses=0 Recoveries=0 FilteredRD=0 attempts=1 maxReopen=0 maxAlignment=64 binaryDrops=0 rendererDrops=0 staleBinary=0 eventLost=0 partial=0 partialDiscarded=0 LCDn=0 LCDcrc=00000000`
+Last WS: `WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+Terminal: `CONT FATAL reason=SPI setup callback observed too late`
+
+### connected2 — `ttgo_continuous_20261124_140059_877712+0000.txt`
+
+SHA-256 `478e2af8deb0f276b1a07cf03432ceeaedf04625dbc7de89366c437c5ef3b2d7`; elapsed capture 37.764 s.
+ALIGNED: `CONT EVENT kind=ALIGNED us=30749298 episode=0 epoch=0 a=10575 b=2162 c=1 d=64`
+First handover: `CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=FAIL reason="SPI setup callback observed too late" cyclesPerUs=240 deadlineStartCycle=3084945335 handoverEntryCycle=3084969086 callbackEntryCycle=3084966891 generationSampleCycle=3084970090 finalPreReopenCycle=0 callbackSeen=1 preReopenReached=0 reopened=0 rowObserved=1 dotObserved=128 csHighDotObserved=-1 bitsObserved=4096 spiResult=0`
+Last CONT: `CONT STATUS us=36591934 state=STOPPED frames=0 gray=0 emitted=0 crcLost=0 Errors=0 Losses=0 Recoveries=0 FilteredRD=0 attempts=1 maxReopen=0 maxAlignment=64 binaryDrops=0 rendererDrops=0 staleBinary=0 eventLost=0 partial=0 partialDiscarded=0 LCDn=0 LCDcrc=00000000`
+Last WS: `WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+Terminal: `CONT FATAL reason=SPI setup callback observed too late`
+
+### connected3 — `ttgo_continuous_20261124_140203_949291+0000.txt`
+
+SHA-256 `b7a74a6c6334fff93e4b3bbb2db4fbc59d3fe5477a029960020c2ad0124ed4f5`; elapsed capture 49.365 s.
+ALIGNED: `CONT EVENT kind=ALIGNED us=42351131 episode=0 epoch=0 a=4878 b=2263 c=1 d=64`
+First handover: `CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=FAIL reason="SPI setup callback observed too late" cyclesPerUs=240 deadlineStartCycle=1574337225 handoverEntryCycle=1574362890 callbackEntryCycle=1574359645 generationSampleCycle=1574363894 finalPreReopenCycle=0 callbackSeen=1 preReopenReached=0 reopened=0 rowObserved=1 dotObserved=128 csHighDotObserved=-1 bitsObserved=4096 spiResult=0`
+Last CONT: `CONT STATUS us=48389920 state=STOPPED frames=0 gray=0 emitted=0 crcLost=0 Errors=0 Losses=0 Recoveries=0 FilteredRD=0 attempts=2 maxReopen=0 maxAlignment=64 binaryDrops=0 rendererDrops=0 staleBinary=0 eventLost=0 partial=0 partialDiscarded=0 LCDn=0 LCDcrc=00000000`
+Last WS: `WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+Terminal: `CONT FATAL reason=SPI setup callback observed too late`
+One initial-marker ALIGN_RETRY preceded ALIGNED; attempts=2, transaction=1 candidate=1.
+
+### wifi_only1 — `ttgo_continuous_20261124_140500_242656+0000.txt`
+
+SHA-256 `861c36ddc81c2eaa88c81189baf21b9f0e5015a21407f1e4b9e54fb030d93c2e`; elapsed capture 97.056 s.
+ALIGNED: `CONT EVENT kind=ALIGNED us=36083761 episode=0 epoch=0 a=9617 b=2095 c=1 d=52`
+First handover: `CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=70364809 handoverEntryCycle=70382106 callbackEntryCycle=70379912 generationSampleCycle=70383109 finalPreReopenCycle=70383175 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0`
+Last CONT: `CONT STATUS us=95905135 state=ACTIVE frames=7302 gray=2434 emitted=2433 crcLost=0 Errors=0 Losses=0 Recoveries=0 FilteredRD=0 attempts=1 maxReopen=76 maxAlignment=52 binaryDrops=0 rendererDrops=0 staleBinary=0 eventLost=0 partial=0 partialDiscarded=0 LCDn=0 LCDcrc=00000000`
+Last WS: `WS STATUS wifi=1 ready=0 attempts=0 connections=0 reconnects=0 sent=0 offlineDrops=2435 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+
+### wifi_only2 — `ttgo_continuous_20261124_141030_653004+0000.txt`
+
+SHA-256 `e30007a30a671e44d1c633d890abe36a62b281a42684159c67be4f083538585c`; elapsed capture 114.428 s.
+ALIGNED: `CONT EVENT kind=ALIGNED us=53646936 episode=0 epoch=0 a=17254 b=2193 c=1 d=74`
+First handover: `CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=4285414435 handoverEntryCycle=4285431894 callbackEntryCycle=4285429700 generationSampleCycle=4285432897 finalPreReopenCycle=4285432963 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0`
+Last CONT: `CONT STATUS us=113186918 state=ACTIVE frames=7268 gray=2422 emitted=2422 crcLost=0 Errors=0 Losses=0 Recoveries=0 FilteredRD=1 attempts=2 maxReopen=77 maxAlignment=74 binaryDrops=0 rendererDrops=0 staleBinary=0 eventLost=0 partial=2 partialDiscarded=0 LCDn=0 LCDcrc=00000000`
+Last WS: `WS STATUS wifi=1 ready=0 attempts=0 connections=0 reconnects=0 sent=0 offlineDrops=2331 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+
+### wifi_only3 — `ttgo_continuous_20261124_141520_236390+0000.txt`
+
+SHA-256 `3c251a575641cc5c03002534359080f6a16a3bb9ff23b7191031bbd79cc66833`; elapsed capture 91.33 s.
+ALIGNED: `CONT EVENT kind=ALIGNED us=30577576 episode=0 epoch=0 a=19726 b=2131 c=1 d=52`
+First handover: `CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=3043333930 handoverEntryCycle=3043351242 callbackEntryCycle=3043349048 generationSampleCycle=3043352245 finalPreReopenCycle=3043352311 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0`
+Last CONT: `CONT STATUS us=90765932 state=ACTIVE frames=7347 gray=2449 emitted=2449 crcLost=0 Errors=0 Losses=0 Recoveries=0 FilteredRD=2 attempts=1 maxReopen=76 maxAlignment=52 binaryDrops=0 rendererDrops=0 staleBinary=0 eventLost=0 partial=0 partialDiscarded=0 LCDn=0 LCDcrc=00000000`
+Last WS: `WS STATUS wifi=1 ready=0 attempts=0 connections=0 reconnects=0 sent=0 offlineDrops=2253 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0`
+
+### Interpretation and limits
+
+All three connected instrumented trials stopped on late setup observation, with
+zero validated refresh/grayscale/sent counts. These are genuine failures of the
+instrumented run, not a timing-equivalent remeasurement of the uninstrumented
+borderline LCD-off results. The marker, extra result storage and changed compiled
+register/code layout can move a 9–39-cycle boundary. Instrumentation overhead
+has not been separately calibrated, and cannot simply be subtracted.
+
+Callback entry precedes the handover marker in every completed trial. Therefore
+an unsigned entry-to-callback latency would be misleading. Compare deadline-to-
+callback independently: the connected runs are approximately 89.82–93.42 us.
+The first Wi-Fi-only callback is approximately 62.93 us. The additional connected
+delay is already present by callback entry and hence by task handover entry.
+The first two connected callback-to-observation spans are about 13.329 us versus
+13.321 us in the first comparison; connected3 additionally has about 4.38 us in
+its callback-to-observation span. Queue-entry/descriptor-dequeue latency, peripheral
+readiness, interrupt pending/delivery, driver setup work and cache/scheduling
+effects are NOT separated by these timestamps. No queue-entry interval is claimed.
+Callback-to-observation includes callback completion and ISR/task return, not just
+polling. Firmware variants can also differ in linked code/cache layout.
+
+No connected trial reopened, so there was no connected 60-second/live-Windows
+frame test. For client-disabled passes, zero sends/no live Windows updates are
+expected; user display observations are recorded separately below.
+
+Completed trial records currently: 6. Full records, host-test logs,
+build/upload logs, source hashes, private app/ELF images, preserved runner and
+compiled handover disassembly are under
+`diagnostics/handover_entry_20261124_135725/`. `run-summary.json` indexes raw log paths, hashes,
+readiness evidence, snapshots, intervals and capture sidecars. All are ignored.
+No commit, push, merge or branch change was performed.
+
+Windows observations: `{
+  "wifi_only1": "User confirmed no new live frames (expected; client disabled).",
+  "wifi_only2": "User confirmed no new live frames (expected; client disabled).",
+  "wifi_only3": "User confirmed no new live frames (expected; client disabled)."
+}`.
+
+### Completed comparison counters and interpretation
+
+All three connected trials failed transaction 1. All three client-disabled
+Wi-Fi-associated trials completed >60 seconds from ALIGNED with ACTIVE final
+periodic samples. No panic, watchdog timeout or serial transport error occurred.
+Every capture released the serial port. No real WebSocket live-frame validation
+was possible: connected captures stopped before producing an image, while the
+comparison intentionally prevented client creation.
+
+| Run | Last CONT frames | Gray built | CRC records emitted | Sent | Filtered RD | Max reopen us |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| connected1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| connected2 | 0 | 0 | 0 | 0 | 0 | 0 |
+| connected3 | 0 | 0 | 0 | 0 | 0 | 0 |
+| wifi_only1 | 7302 | 2434 | 2433 | 0 | 0 | 76 |
+| wifi_only2 | 7268 | 2422 | 2422 | 0 | 1 | 77 |
+| wifi_only3 | 7347 | 2449 | 2449 | 0 | 2 | 76 |
+
+These are the last periodic samples, not an atomically synchronized final
+counter dump. Different WS status times explain why offlineDrops need not equal
+gray in the last CONT line. Wi-Fi-only offline drops are expected by design;
+all recorded queue/stale/send drops were zero. FilteredRD=1 and 2 in comparison
+runs 2 and 3 indicate handled extra RD edges, not capture discontinuities.
+Wi-Fi-only run 2 had an initial-marker retry (attempts=2); no completed capture
+frame was published before the recorded transaction-1 handover.
+
+For the three Wi-Fi-only runs callback entry was 15103, 15265 and 15118 cycles
+(62.929167, 63.604167, 62.991667 us) after deadline start. Connected callback
+entry was 21979, 21556 and 22420 cycles (91.579167, 89.816667, 93.416667 us).
+Matched connected-minus-Wi-Fi-only callback differences are 6876, 6291 and 7302
+cycles (28.650000, 26.212500, 30.425000 us): the extra time is already present
+before callback entry. Handover-entry differences are 6877, 6292 and 8353 cycles
+(28.654167, 26.216667, 34.804167 us). Callback-to-observation adds only 2 cycles
+(0.008333 us) in each of the first two pairs, but 1052 cycles (4.383333 us) in
+pair 3. Observation-to-precheck is 66 cycles (0.275 us) in all passing runs;
+that stage was unreached in all connected runs.
+
+This comparison associates the additional delay with the live WebSocket-client
+configuration, rather than Wi-Fi association alone. It does not prove that
+network execution directly blocks SPI: the disabled variant also removes its
+client/transport activity and changes linked code/cache layout. There is no
+post-ALIGNED Core-1 spi_slave_queue_trans boundary here, so the data cannot
+locate the delay relative to a queue call. Driver dequeue/setup instrumentation
+or hardware/interrupt evidence would be needed to resolve that mechanism.
+Wi-Fi-only is a successful timed capture comparison, not a live Freezy pass.
+
+The default-enabled client-gate source was rebuilt without uploading. Both
+.iram0.text (77319 bytes) and .flash.text (648643 bytes) match the tested
+connected instrumented ELF byte-for-byte. This confirms the optional gate does
+not change enabled runtime instruction code; it does not calibrate the original
+handover-marker overhead relative to the prior uninstrumented LCD-off build.
+
+The untouched prior LCD-off baseline app in the private archive hashes to
+793a05904b89ba1e93d80a2cdeca44c9e56c15ae66d83fda8054bac6fa175312, matching
+its prior journal entry. All six earlier A/B raw logs still match their hashes.
+Capture_continuous.py, replica_pipeline.h and dmd_ws_protocol.h match the saved
+working baseline. Existing onSetup/onRow bodies, buffer count, 100-us limit and
+worker placement are unchanged.
+
+Files changed by this follow-up: src/main.cpp (retain existing precheck sample),
+src/continuous_loop.h (one first-handover entry marker and snapshot publication),
+src/continuous_state.h (deferred one-shot record), src/dmd_ws_sender.h (optional
+client gate), platformio.ini (comparison environment), scripts/upload.py
+(comparison environment allowlist), docs/ENGINEERING_JOURNAL.md (this entry).
+Pre-existing LCD A/B changes, including src/replica_pipeline.h, were retained.
+Artifacts/runner/patches/logs/source hashes are ignored under the evidence directory.
+No credentials, source from the separate v1.2a experiment, Freezy settings or
+original development directories were edited. No commit, push or branch operation.
+The TTGO remains loaded with the instrumented Wi-Fi-only/client-disabled LCD-off
+image; it was not reflashed back after the comparison.
+<!-- HANDOVER_ENTRY_20261124_END -->
+
+## 2026-11-24 — Start WebSocket after ACTIVE (GMT)
+
+Baseline is the working LCD-off, handover-entry instrumented source. The
+`ttgo_tdisplay_dmd_replica_ws_phase_diag` environment inherits LCD off and
+adds `DMD_WS_PHASE_DIAG`. No prior logs were modified. Wi-Fi associates
+normally, and the client is inactive at boot. On serial at 115200, `c`
+requests client startup after ten seconds of Wi-Fi-associated ACTIVE
+capture. The existing networking task starts the client and sends the
+dimensions message. Image offers and image sends stay gated. After ten
+seconds ACTIVE and connected, `s` enables image traffic. Reconnection
+returns to the idle gate before further image sends.
+
+`WS PHASE` records transitions and `WS PHASE_MAX` reports cumulative maximum
+handover cycles per phase. A sample is assigned to the phase read immediately
+after the existing handover routine returns. A phase change during that call
+can place a boundary sample in the newer phase. Terminal output preserves
+the phase and the existing failure record. `CONT STATUS` and `WS STATUS`
+retain cumulative error, loss, grayscale and sent counters. Capture and
+network priorities, watchdog, first-handover instrumentation and 100 µs
+deadline checks were retained.
+
+Build command `sh scripts/build.sh ttgo_tdisplay_dmd_replica_ws_phase_diag`
+passed with PlatformIO Core 6.1.13, espressif32 6.3.2, Arduino esp32dev and
+esptool 4.5.1. Static RAM 68,064 bytes and flash 883,901 bytes.
+`python3 -m unittest discover -s scripts -p 'test_*.py'` passed all 24 tests.
+Build, test and SHA-256 records are in `diagnostics/ws_phase_20261124/`.
+Firmware changes are in `src/dmd_ws_sender.h`, `src/continuous_state.h`,
+`src/continuous_loop.h`, `platformio.ini` and `scripts/upload.py`.
+
+The existing LCD-off WebSocket and Wi-Fi-only environments also rebuilt
+successfully. The CP2104 device path was present. Hardware trials are
+pending bench confirmation with Fish Tales off, TTGO powered over USB,
+and the same Windows Freezy receiver running. No diagnostic image was
+uploaded and no serial trial logs were created during this preparation.
+
+### Hardware runs
+
+Uploaded with `python3 scripts/upload.py --environment
+ttgo_tdisplay_dmd_replica_ws_phase_diag --port /dev/cu.usbserial-02073BE4
+--confirm-upload`. Flash verified, CP2104 10C4:EA60 serial 02073BE4.
+Each run used the same flashed image, an explicit RTS reset, and
+`PYTHONPATH=scripts python3 capture_phase.py trialN` from the experiment
+root with the saved runner. Raw capture at 115200, same Windows Freezy
+receiver and LAN settings. Wiring inferred from the existing J603 setup.
+Sidecars include serial command times, log hashes and port closure.
+The user was cued to power on after LCD off, WAITING, Wi-Fi associated,
+and zero WebSocket attempts were observed. Prior logs were preserved.
+
+- Trial 1, `diagnostics/ws_phase_20261124/trial1_143150_708646+0000.txt`,
+  SHA-256 `9422a918d7bd1189e8b7b8b88822e93b5394e4bf1679bf462d292f9bf1135d21`.
+  Transaction 1 failed in WIFI_ONLY before ACTIVE. Callback entry 88.192 µs,
+  task observation 105.663 µs, phase maximum 25,359 cycles (105.663 µs).
+  Counts 1/128/4096 row/dots/bits, SPI ESP_OK, CS-high dot audit unreached.
+  Zero grayscale frames, sends, reported recoverable errors, losses or
+  dropped records. No serial phase commands issued.
+- Trial 2, `diagnostics/ws_phase_20261124/trial2_143243_621671+0000.txt`,
+  SHA-256 `13f84269a0fb7fa7621e0ae37b7beb0c7cdc46b83c07d46182562bc8532fe2db`.
+  STARTED_GRAY at 50.120625 s, CONNECTING at 61.383089 s, CONNECTED_IDLE
+  at 61.415816 s and STREAMING at 88.013088 s. The first fault was a
+  row-31 validation event during CONNECTING (137 vs 128 dots) at 61.406119 s.
+  Gray resumed at 61.440881 s. No terminal failure during connection or idle;
+  sent stayed zero until streaming. The host sent `s` after a further stable
+  idle window, after checking the recovered error. Worst handovers in
+  WIFI_ONLY / CONNECTING / CONNECTED_IDLE / STREAMING were
+  20,477 / 18,974 / 22,244 / 26,169 cycles (85.321 / 79.058 / 92.683 /
+  109.038 µs). The first terminal failure was STREAMING, 23.548 s after
+  enabling sends, transaction 7502/candidate 7503. Callback entry 99.479 µs,
+  task observation 109.038 µs. Final 7501 refreshes, 2500 grayscale records,
+  958 sends, two capture errors, one recovery, zero signal losses or record
+  drops. The terminal record has 1/128/4096 row/dot/bit counts, SPI ESP_OK,
+  and no CS-high dot audit. Window shorter than 60 s. The user confirmed
+  live Fish Tales attract-mode frames on the Windows Freezy display.
+- Trial 3, `diagnostics/ws_phase_20261124/trial3_143624_027106+0000.txt`,
+  SHA-256 `152a4cac3cbb43f45525bfbb472b7c69c4b8d6e2571be962216451b67ee67590`.
+  STARTED_GRAY at 17.986504 s, CONNECTING at 29.348074 s, CONNECTED_IDLE
+  at 29.379264 s and STREAMING at 41.774081 s. The first fault was a
+  row-31 validation event during CONNECTING (155 vs 128 dots) at 29.370348 s.
+  Gray resumed at 29.405136 s. No terminal failure during connection or idle;
+  sent stayed zero until streaming. Phase maximum cycles in order were
+  21,032 / 20,537 / 17,363 / 24,186 (87.633 / 85.571 / 72.346 /
+  100.775 µs). The terminal failure was STREAMING, 27.774 s after enabling
+  sends, transaction 6296/candidate 6297. Callback entry 95.342 µs,
+  task observation 100.775 µs, final row/dots/bits 1/128/4096 and SPI
+  ESP_OK, CS-high dot audit unreached. Final 6295 refreshes, 2098 grayscale
+  records, 1130 sends, two capture errors, one recovery, zero signal
+  losses or record drops. Window shorter than 60 s. The user confirmed
+  live Fish Tales attract-mode frames on the Windows Freezy display.
+
+Delayed start allowed two of three trials to stream and neither sustained
+60 seconds. A transaction-1 deadline failure also occurred with zero
+client attempts, so active WebSocket transport is not required for every
+failure in this diagnostic build. Both client starts coincided with
+recoverable dot-count faults before connected idle. Both terminal streaming
+failures had callback entry within budget and task observation outside it.
+These observations do not isolate a causal mechanism. Each serial port
+closed cleanly. The diagnostic image remains loaded.
+
+
+## 2026-11-25 — verified Tasmota OFF/ON timing comparison (GMT)
+
+Objective: compare radio OFF (A), Loki associated/client disabled (B), and
+Loki associated/WebSocket connected idle before power-on (C), three valid
+trials each, using the latest diagnostic. User authorized power switching,
+reset/rearm, firmware implementation/build/upload and trials.
+
+Inspected existing attract-sequence worktree on
+experiment/esp32-attract-sequence-recovery, HEAD 334cd0b, plus pre-existing
+modified timing/LCD/phase diagnostic files. Original V4c and v1.2a projects
+were not substituted or modified. November 24 evidence already includes
+three connected and three Wi-Fi-only first-handover tests, plus delayed
+client-start tests (one WIFI_ONLY transaction-1 failure and two later
+STREAMING failures). Those are different prerequisites/protocols; they do
+not supply three trials of connected-idle-before-power-on here. No duplicate
+manual comparison was added.
+
+Preserved existing dirty source/config/helpers in
+`diagnostics/power_compare_20261125/before-source.tgz`, with before.diff and
+before-status.txt. Local private header and firmware can contain credentials;
+all artifacts remain ignored and local. No Git commit, push, merge, branch
+change or GitHub operation.
+
+Implementation:
+- Added scripts/power_compare.py and host tests. Default invocation is a
+  read-only dry run. Tasmota curl requests use URL-encoded explicit Power OFF
+  or Power ON, connect timeout 5 s, total timeout 10 s, subprocess bound 12 s.
+  Every write gets a separate fresh Power query. A lost write response is
+  followed by readback, never a blind retry. Unknown or mismatched state stops
+  the batch. TOGGLE is never used. Relay requests/readbacks have Mac wall-clock
+  and monotonic timestamps in relay-events.jsonl and per-trial events files.
+- One new environment ttgo_tdisplay_dmd_replica_power_compare inherits the
+  latest ws_phase_diag, adding DMD_POWER_COMPARE. The networking task accepts
+  one A/B/C selection per reset, before Wi-Fi setup. A calls WiFi.mode(WIFI_OFF);
+  B associates without creating a client; C starts the existing WebSocket
+  client before capture and keeps image offers/sends gated. All modes share
+  one compiled image, sender task/queue and priorities.
+- Existing LCD OFF behaviour from the latest diagnostic is unchanged across
+  modes. No further LCD-removal experiment was performed. Existing watchdog,
+  100-us deadline, Core-1 callback/observation/first-handover instrumentation,
+  acquisition loop, RD checks, pins and buffers were not changed for this test.
+- Runner verifies CP2104 USB 10C4:EA60 serial 02073BE4 and lsof free port.
+  Machine OFF is verified before upload, then before each trial. Serial is
+  opened with DTR inactive, logging starts before explicit RTS/EN reset.
+  A reader thread preserves raw bytes while HTTP commands execute. A fresh
+  startup, WAITING_STARTUP, LCD OFF and selected mode/network status are
+  required. OFF interval configurable, minimum/default 30 s; readiness bounded
+  90 s, SIGNAL_RETURN 60 s, alignment 30 s, observation 30 s after ALIGNED or
+  first terminal failure. Firmware failure after prerequisites counts as a
+  valid failure; missing prerequisite stops without power-cycle retries.
+
+Validation and commands (from experiments/esp32-dma-v4c):
+```sh
+export PATH=/Library/Frameworks/Python.framework/Versions/3.12/bin:$PATH
+python3 -m unittest discover -s scripts -p 'test_*.py'
+sh scripts/build.sh ttgo_tdisplay_dmd_replica_power_compare
+python3 scripts/power_compare.py --upload-environment ttgo_tdisplay_dmd_replica_power_compare --output diagnostics/power_compare_20261125/final-dry-run
+python3 -u scripts/power_compare.py --live --upload-environment ttgo_tdisplay_dmd_replica_power_compare --output diagnostics/power_compare_20261125/live
+```
+Runner invokes the existing scripts/upload.py --environment
+ttgo_tdisplay_dmd_replica_power_compare --port /dev/cu.usbserial-02073BE4
+--confirm-upload after OFF readback. No install/upgrade or user Codex config
+change. Python 3.12.2, PlatformIO Core 6.1.13, Espressif32 6.3.2, Arduino
+ESP32 2.0.9, Xtensa 8.4.0+2021r2-patch5, esptool 4.5.1.
+30 host tests passed before live use. Build PASS 11.580 s, RAM 68064 bytes,
+flash 883937 bytes; known TFT_eSPI TOUCH_CS-not-defined warning only. Upload
+PASS 56.843 s with hash verification and normal upload reset. Explicit fresh
+RTS reset per trial followed; no additional manual reset. Dry runs queried
+initial/final ON, performed no switching, serial access or upload.
+
+Firmware/config/source hashes for the tested image:
+- `src/main.cpp`: `dbdf69fe64b278f189d8b7bb01792e0ae9a24936390c4afb1a9a37c4de4d45bd`
+- `src/continuous_loop.h`: `f85a5255e3314c4681a0c2515fc06256848a7e776e92f5593c190c955af02c66`
+- `src/continuous_state.h`: `359fe6cf6c2ada532e4540b9a6a10cc4ef5660b74318cf8df24787c2537ba33f`
+- `src/dmd_ws_sender.h`: `fdda9f5d32a674a73e845aabfc42f20386a945f36958447ee0812f43e02c411b`
+- `src/replica_pipeline.h`: `cbf8f74846fa2a91f3055a0aa40f0c5a0d52d13666580059cb7cf485c73a0de7`
+- `platformio.ini`: `bd3799520ae7d4f19e9423feacce2d62b67865840e6a2d747ecf907b7728418b`
+- `scripts/power_compare.py`: `08626a59c67a44702a89368169ad93db38b1a18644a3eeb240ec7cade6c4dcc0`
+- `diagnostics/power_compare_20261125/firmware.elf`: `5367883994678ff0d47a24bb0345e784ffcc370685010e00c925e8c749be4625`
+- `diagnostics/power_compare_20261125/firmware.bin`: `6bcfe5dc6775c19f4e3247187622555bb210057c76fe1e1e4b35899057211a4d`
+
+All source/config/helper hashes: diagnostics/power_compare_20261125/sha256.json.
+Exact tested runner archived as tested-power_compare.py; final host-only fix
+archived as final-power_compare.py.
+
+Measured outcomes (callback/task times are deadline-relative Core-1 cycle
+deltas modulo 2^32, divided by cyclesPerUs=240; not Mac HTTP latencies):
+
+| Mode | Trial | Outcome | Failing transaction | Callback us | Task observation us | Worst handover us | Refreshes | Gray | Capture errors |
+| --- | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 1 | OBSERVED | none | 79.367 | 88.737 | 89.071 | 3752 | 1250 | 0 |
+| A | 2 | OBSERVED | none | 79.917 | 89.287 | 89.621 | 3743 | 1247 | 0 |
+| A | 3 | OBSERVED | none | 78.817 | 88.188 | 88.521 | 3752 | 1250 | 0 |
+| B | 1 | OBSERVED | none | 79.367 | 88.737 | 89.071 | 3770 | 1256 | 0 |
+| B | 2 | INCOMPLETE | none | N/A | N/A | N/A | 0 | 0 | 0 |
+
+### Power comparison A1
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/live/A1_20261125_133440_196584+0000.txt`
+
+JSON sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/live/A1_20261125_133440_196584+0000.json`
+
+Raw SHA-256: `04ab8198bbfcbc6a9c5af6da90931c6ca56f5ea361d913d1d28feed59ba7dbe0`
+
+Confirmed OFF interval 30.090 s. Last periodic
+status is 30.739244 s after ALIGNED.
+
+```text
+POWER_COMPARE selected=A radio=OFF client=DISABLED frames=DISABLED wifiMode=0
+WS STATUS wifi=0 ready=0 attempts=0 connections=0 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29641576 episode=0 epoch=0 a=1 b=128 c=0 d=1
+CONT EVENT kind=ALIGNED us=29650632 episode=0 epoch=0 a=11179 b=2048 c=1 d=58
+CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=2821247048 handoverEntryCycle=2821267346 callbackEntryCycle=2821266096 generationSampleCycle=2821268345 finalPreReopenCycle=2821268411 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0
+Last status: {"us": "60389876", "state": "ACTIVE", "frames": "3752", "gray": "1250", "emitted": "1250", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "1", "attempts": "1", "maxReopen": "89", "maxAlignment": "58", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "2", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+### Power comparison A2
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/live/A2_20261125_133542_378570+0000.txt`
+
+JSON sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/live/A2_20261125_133542_378570+0000.json`
+
+Raw SHA-256: `d896c546c2107a38a77b89180c626c58c20314231724028ac18eff86eb073b7e`
+
+Confirmed OFF interval 30.135 s. Last periodic
+status is 30.664099 s after ALIGNED.
+
+```text
+POWER_COMPARE selected=A radio=OFF client=DISABLED frames=DISABLED wifiMode=0
+WS STATUS wifi=0 ready=0 attempts=0 connections=0 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29656576 episode=0 epoch=0 a=13925 b=368 c=0 d=1
+CONT EVENT kind=ALIGNED us=29685770 episode=0 epoch=0 a=13941 b=2416 c=1 d=52
+CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=2829301693 handoverEntryCycle=2829322123 callbackEntryCycle=2829320873 generationSampleCycle=2829323122 finalPreReopenCycle=2829323188 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0
+Last status: {"us": "60349869", "state": "ACTIVE", "frames": "3743", "gray": "1247", "emitted": "1247", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "0", "attempts": "2", "maxReopen": "89", "maxAlignment": "52", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "2", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+### Power comparison A3
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/live/A3_20261125_133644_470507+0000.txt`
+
+JSON sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/live/A3_20261125_133644_470507+0000.json`
+
+Raw SHA-256: `97cffd3e96eb5caca6527d3ede90bf39ef7904d1638033b032b831232f08c024`
+
+Confirmed OFF interval 30.123 s. Last periodic
+status is 30.740545 s after ALIGNED.
+
+```text
+POWER_COMPARE selected=A radio=OFF client=DISABLED frames=DISABLED wifiMode=0
+WS STATUS wifi=0 ready=0 attempts=0 connections=0 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29651574 episode=0 epoch=0 a=3 b=336 c=0 d=1
+CONT EVENT kind=ALIGNED us=29657325 episode=0 epoch=0 a=8825 b=2092 c=1 d=56
+CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=2822984498 handoverEntryCycle=2823004664 callbackEntryCycle=2823003414 generationSampleCycle=2823005663 finalPreReopenCycle=2823005729 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0
+Last status: {"us": "60397870", "state": "ACTIVE", "frames": "3752", "gray": "1250", "emitted": "1250", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "0", "attempts": "1", "maxReopen": "88", "maxAlignment": "56", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "2", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+### Power comparison B1
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/live/B1_20261125_133746_500108+0000.txt`
+
+JSON sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/live/B1_20261125_133746_500108+0000.json`
+
+Raw SHA-256: `3581951498f1bf1fff2d1451dae0db1e3d0f96950227dc6cbacc0bb3092ea450`
+
+Confirmed OFF interval 30.119 s. Last periodic
+status is 30.886022 s after ALIGNED.
+
+```text
+POWER_COMPARE selected=B radio=ON client=DISABLED frames=DISABLED wifiMode=0
+WS STATUS wifi=1 ready=0 attempts=0 connections=0 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29636567 episode=0 epoch=0 a=3 b=346 c=0 d=1
+CONT EVENT kind=ALIGNED us=29641841 episode=0 epoch=0 a=11119 b=2048 c=1 d=60
+CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=2818759374 handoverEntryCycle=2818779672 callbackEntryCycle=2818778422 generationSampleCycle=2818780671 finalPreReopenCycle=2818780737 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0
+Last status: {"us": "60527863", "state": "ACTIVE", "frames": "3770", "gray": "1256", "emitted": "1256", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "0", "attempts": "1", "maxReopen": "89", "maxAlignment": "60", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "2", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+### Power comparison B2
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/live/B2_20261125_133848_580097+0000.txt`
+
+JSON sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/live/B2_20261125_133848_580097+0000.json`
+
+Raw SHA-256: `b9acd4854f34dd46356d3fc98d3a7fabc0522fbd9ef1d4eae0dfd13ee31c26de`
+
+OFF prerequisite panic before network readiness/power-on; no ON trial command.
+
+```text
+POWER_COMPARE selected=B radio=ON client=DISABLED frames=DISABLED wifiMode=0
+Last status: {"us": "1021861", "state": "WAITING", "frames": "0", "gray": "0", "emitted": "0", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "0", "attempts": "0"}
+```
+
+### Stop condition, evidence limits and final state
+
+A1/A2/A3 and B1 are four valid trials with no transaction-1 failure, no fatal,
+zero capture errors/losses/record drops and ACTIVE final statuses. Counts are
+last periodic samples rather than atomic end-of-window snapshots. First
+accepted refresh is independently evidenced by the Core-1 FIRST_HANDOVER PASS
+record and its cycle timestamps; SIGNAL_RETURN/ALIGNED retain existing Core-1
+micros timestamps. Host serial receipt and command/readback timestamps are
+separate and must not be used as microsecond capture timing.
+
+B2 reported:
+`Guru Meditation Error: Core  1 panic'ed (Interrupt wdt timeout on CPU1).`
+It occurred during OFF/startup readiness (~1.02 s from ESP32 boot), before
+Wi-Fi association was evidenced, WAITING_STARTUP was emitted, or the ON test
+command was issued. Therefore B2 is INCOMPLETE, not a valid transaction-1
+comparison or a verified B-mode capture failure. No failing transaction,
+callback-entry/task observation, SIGNAL_RETURN or ALIGNED was recorded.
+B3 and all C trials were not started after the missing prerequisite. The
+Windows receiver was not tested; C is blocked by the interrupted comparison,
+not proven unavailable. No repeat power cycling was used to chase readiness.
+
+The readiness error path closed the UART too quickly and preserved only a
+PARTIAL watchdog dump, ending after `PC : 0x40084cf8 PS`. The missing tail
+and backtrace cannot be reconstructed. Matching ELF and app image remain
+local in the evidence directory. Addr2line maps the saved PC to _xt_lowint1
+in xtensa_vectors.S:1114; a single PC is insufficient to establish root cause.
+No second acquisition was used to recreate the missing trace. Host runner
+was subsequently fixed to drain terminal serial output for a bounded 3 s on
+readiness errors, with a regression test; all 31 host tests passed. No firmware
+change/rebuild/upload or live retry followed that host-only fix.
+
+Initial relay ON. On incomplete B2, cleanup queried OFF, restored ON explicitly,
+and fresh queries verified ON at 2026-11-25T13:38:50.662681+00:00 and again
+after inspection. B2's short OFF interval ended only for restoration, not a
+valid power-on trial. Actual final relay ON. TTGO remains USB-powered with
+the tested single-image diagnostic; every trial closed its serial port and
+final lsof found no holders. Machine normal attract mode was user-reported;
+wiring/level shifters/common ground inferred unchanged, not physically inspected.
+
+No conclusion about C or a causal radio/client effect is supported by this
+incomplete comparison. New valid runs did not reproduce transaction 1; prior
+November 24 failures remain separate evidence. Full live/results.json,
+results.csv, raw .txt/.json sidecars, .events.jsonl serial receipt records,
+relay-events.jsonl, console/build/upload/tests, source backup, matching ELF
+and SHA-256 manifests are under diagnostics/power_compare_20261125/.
+
+
+## 2026-11-25 — B2 retry 1, resumed power comparison (GMT)
+
+User explicitly authorized one B2 retry using the same diagnostic image and
+serial-drain fix; if complete, continue B3 and C1–C3. Startup panic must stop
+the batch with a bounded full panic/reset-reason capture; post-ALIGNED
+transaction-1 deadline failures in C count as results and do not stop later C
+trials. Preserve original B2 and the four valid trials without overwriting.
+
+Before hardware: verified all original trial log hashes and recorded hashes
+of every original live evidence file in
+diagnostics/power_compare_20261125/resume_B2_retry1/original-evidence-sha256.json.
+Verified current firmware sources/configuration and preserved ELF/bin against
+the initial tested-image SHA-256 manifest. No firmware build/edit/upload.
+Same branch/worktree/HEAD and existing LCD OFF, watchdog, 100-us limit, timing
+instrumentation, task/core/queue/pin configuration retained. TTGO remains USB
+powered. Expected physical wiring unchanged, not re-inspected.
+
+Original B2 complete-address decode against the preserved matching ELF is in
+resume_B2_retry1/original-B2-decode.txt. Complete panic PC 0x40084cf8 resolves
+to _xt_lowint1, xtensa_vectors.S:1114. Boot load addresses 0x3fff0030 and
+0x40078000 and boot entry 0x400805e4 do not resolve in the application ELF;
+boot load address 0x40080400 resolves to _init without source line. These boot
+values are not panic stack frames. There is no complete Backtrace line or
+stack pointer/return-register dump, and no post-panic reset reason. The dump
+ends in the PS field. A resolved interrupt-vector PC alone does not establish
+why the watchdog fired. Original raw data remains unchanged.
+
+Host runner's drain fix retained and bounded drain increased from 3 to 15 s
+to capture a recurring startup panic and subsequent reset reason where emitted.
+31 hardware-free tests pass; fresh dry run queried ON and made no changes.
+A separate saved orchestration calls the existing trial function with plan
+B2 retry 1, B3, C1, C2, C3; it stops on any panic/incomplete prerequisite and
+continues post-ALIGNED deadline failures. It restores the initial relay state
+in finally. Every relay write gets a separate fresh readback; no TOGGLE.
+Existing 30-s OFF minimum, 90-s readiness, 60-s signal-return, 30-s alignment
+and 30-s post-ALIGNED observation are unchanged. C readiness requires TTGO
+WS STATUS wifi=1 ready=1 before ON; images remain disabled.
+
+Saved runner and orchestration are in resume_B2_retry1/. Command from experiment:
+`python3 -u diagnostics/power_compare_20261125/resume_B2_retry1/resume_power_compare.py`.
+Run evidence and measured outcomes will be appended below.
+
+### B2 retry 1 resumption — completed results
+
+The authorized resumption ran 2026-11-25T13:54:35.873994+00:00 to 2026-11-25T13:58:47.396806+00:00 (exact
+start/finish and relay request/readback timestamps in live/results.json and
+relay-events.jsonl). No firmware build, flash, source edit, GPIO/wiring change,
+watchdog/deadline/LCD change, or Git operation occurred. Only the host terminal
+drain bound changed, as recorded above. The flashed image remains
+ttgo_tdisplay_dmd_replica_power_compare; preserved ELF SHA-256
+5367883994678ff0d47a24bb0345e784ffcc370685010e00c925e8c749be4625.
+Python 3.12.2 and existing PlatformIO/Xtensa tools as in the original entry.
+The local runner and exact orchestration used are preserved in resume_B2_retry1/.
+
+All original live evidence files, including B2 and A1/A2/A3/B1, match the
+pre-resumption manifest after completion. All five new raw logs match their
+sidecar hashes; each sidecar verifies port_closed=true and serial_error=null.
+Preflight verified CP2104 10C4:EA60 serial 02073BE4 and free cu/tty aliases
+for each trial. Each used serial logging open before an explicit RTS/EN reset,
+DTR inactive, Fish Tales OFF throughout startup. Existing reset markers are
+rst:0x1 (POWERON_RESET) and resetReason=1 in all five boots. No later reboot
+or watchdog output was observed. Radio/client mode and fresh WAITING_STARTUP
+were verified in each boot; all C logs show TTGO wifi=1 ready=1, connections=1,
+sent=0 before the ON command, with URL ws://192.0.2.1:8765/dmd and ssid=Loki.
+
+All trials had >=30 seconds confirmed OFF before their single ON test command.
+C1/C2 terminal failures were after verified prerequisites and ALIGNED, so counted
+as valid results and the next C trial proceeded, as explicitly authorized.
+
+| Attempt | Outcome | Failing tx | Callback us | Task observation us | Worst handover us | Accepted refreshes | Gray | Errors counter | Validation faults |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| B2 retry 1 | OBSERVED | none | 79.492 | 88.862 | 89.196 | 3755 | 1251 | 0 | 0 |
+| B3 | OBSERVED | none | 78.817 | 88.188 | 88.521 | 3752 | 1250 | 0 | 0 |
+| C1 | FATAL | 1 | 103.329 | 116.638 | 116.638 | 0 | 0 | 0 | 0 |
+| C2 | FATAL | 1 | 102.779 | 116.088 | 116.088 | 0 | 0 | 0 | 0 |
+| C3 | OBSERVED | none | 35.967 | 45.337 | 57.079 | 3758 | 1252 | 0 | 1 |
+
+Timing is relative to the existing Core-1 deadlineStartCycle, using modulo-2^32
+cycle subtraction and cyclesPerUs=240. Worst handover includes failed
+observation time; it is not a successful CS-reopen duration for C1/C2, where
+CS was never reopened. Reported periodic Errors=0 does not mean absence of a
+terminal fatal or a validation fault before the first accepted image. Counters
+are last periodic samples, not atomic end-of-window dumps. Mac relay/serial
+receipt timestamps are separate from ESP32 microsecond/cycle measurements.
+
+### B2 retry 1 — evidence
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/resume_B2_retry1/live/B2_retry1_20261125_135436_219246+0000.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/resume_B2_retry1/live/B2_retry1_20261125_135436_219246+0000.json`
+
+SHA-256: `209cd6d049feab5159bce02cc8404dff0243657c258819f6250b27250405c121`
+
+Confirmed OFF interval 30.107198 s.
+Last periodic status 30.764661 s after first ALIGNED.
+
+```text
+POWER_COMPARE selected=B radio=ON client=DISABLED frames=DISABLED wifiMode=0
+WS STATUS wifi=1 ready=0 attempts=0 connections=0 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29634715 episode=0 epoch=0 a=2 b=214 c=0 d=1
+CONT EVENT kind=ALIGNED us=29642350 episode=0 epoch=0 a=12601 b=2076 c=1 d=60
+CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=2819438575 handoverEntryCycle=2819458903 callbackEntryCycle=2819457653 generationSampleCycle=2819459902 finalPreReopenCycle=2819459968 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0
+Last CONT STATUS fields: {"us": "60407011", "state": "ACTIVE", "frames": "3755", "gray": "1251", "emitted": "1251", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "1", "attempts": "1", "maxReopen": "89", "maxAlignment": "60", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "2", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+### B3 — evidence
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/resume_B2_retry1/live/B3_20261125_135539_246862+0000.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/resume_B2_retry1/live/B3_20261125_135539_246862+0000.json`
+
+SHA-256: `88b0f0cd71f2c698e4bbb0cc57b9673a9cb8424c5f874e121d05150ed0e1acc7`
+
+Confirmed OFF interval 30.098811 s.
+Last periodic status 30.739594 s after first ALIGNED.
+
+```text
+POWER_COMPARE selected=B radio=ON client=DISABLED frames=DISABLED wifiMode=0
+WS STATUS wifi=1 ready=0 attempts=0 connections=0 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29609715 episode=0 epoch=0 a=3 b=274 c=0 d=1
+CONT EVENT kind=ALIGNED us=29616417 episode=0 epoch=0 a=15047 b=2082 c=1 d=60
+CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=2813098419 handoverEntryCycle=2813118585 callbackEntryCycle=2813117335 generationSampleCycle=2813119584 finalPreReopenCycle=2813119650 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0
+Last CONT STATUS fields: {"us": "60356011", "state": "ACTIVE", "frames": "3752", "gray": "1250", "emitted": "1250", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "0", "attempts": "1", "maxReopen": "88", "maxAlignment": "60", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "2", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+### C1 — evidence
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/resume_B2_retry1/live/C1_20261125_135641_266495+0000.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/resume_B2_retry1/live/C1_20261125_135641_266495+0000.json`
+
+SHA-256: `fefc52515d25c1267717beb11c7290d9530ea1e6d9d40e1a9e807a5ef974ad36`
+
+Confirmed OFF interval 30.154711 s.
+
+```text
+POWER_COMPARE selected=C radio=ON client=CONNECTED_IDLE frames=DISABLED wifiMode=0
+WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29655299 episode=0 epoch=0 a=29494 b=305 c=0 d=1
+CONT EVENT kind=ALIGNED us=29683445 episode=0 epoch=0 a=29510 b=2353 c=1 d=56
+CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=FAIL reason="SPI setup callback observed too late" cyclesPerUs=240 deadlineStartCycle=2829194956 handoverEntryCycle=2829221950 callbackEntryCycle=2829219755 generationSampleCycle=2829222949 finalPreReopenCycle=0 callbackSeen=1 preReopenReached=0 reopened=0 rowObserved=1 dotObserved=128 csHighDotObserved=-1 bitsObserved=4096 spiResult=0
+CONT HANDOVER_FAIL transaction=1 candidate=1 reason="SPI setup callback observed too late" handoverCycles=27993 cyclesPerUs=240 limitUs=100 rowExpected=1 rowObserved=1 dotExpected=128 dotObserved=128 csHighDotExpected=0 csHighDotObserved=-1 csHighDotSampled=0 bitsExpected=4096 bitsObserved=4096 bitsKnown=1 spiResult=0 deadlineStartCycle=2829194956 callbackEntryCycle=2829219755 generationSampleCycle=2829222949 callbackSeen=1
+CONT EVENT kind=FATAL us=29724817 episode=0 epoch=0 a=0 b=0 c=0 d=0
+CONT FATAL reason=SPI setup callback observed too late
+Last CONT STATUS fields: {"us": "30421031", "state": "STOPPED", "frames": "0", "gray": "0", "emitted": "0", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "0", "attempts": "2", "maxReopen": "0", "maxAlignment": "56", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "0", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+### C2 — evidence
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/resume_B2_retry1/live/C2_20261125_135713_413965+0000.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/resume_B2_retry1/live/C2_20261125_135713_413965+0000.json`
+
+SHA-256: `b682839c07fcb0d4ae9eb26ef981448ea7a316f883d833b8ae32507dcca65182`
+
+Confirmed OFF interval 30.096008 s.
+
+```text
+POWER_COMPARE selected=C radio=ON client=CONNECTED_IDLE frames=DISABLED wifiMode=0
+WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29643704 episode=0 epoch=0 a=3 b=359 c=0 d=1
+CONT EVENT kind=ALIGNED us=29649352 episode=0 epoch=0 a=19984 b=2070 c=1 d=60
+CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=FAIL reason="SPI setup callback observed too late" cyclesPerUs=240 deadlineStartCycle=2821104260 handoverEntryCycle=2821131122 callbackEntryCycle=2821128927 generationSampleCycle=2821132121 finalPreReopenCycle=0 callbackSeen=1 preReopenReached=0 reopened=0 rowObserved=1 dotObserved=128 csHighDotObserved=-1 bitsObserved=4096 spiResult=0
+CONT HANDOVER_FAIL transaction=1 candidate=1 reason="SPI setup callback observed too late" handoverCycles=27861 cyclesPerUs=240 limitUs=100 rowExpected=1 rowObserved=1 dotExpected=128 dotObserved=128 csHighDotExpected=0 csHighDotObserved=-1 csHighDotSampled=0 bitsExpected=4096 bitsObserved=4096 bitsKnown=1 spiResult=0 deadlineStartCycle=2821104260 callbackEntryCycle=2821128927 generationSampleCycle=2821132121 callbackSeen=1
+CONT EVENT kind=FATAL us=29691096 episode=0 epoch=0 a=0 b=0 c=0 d=0
+CONT FATAL reason=SPI setup callback observed too late
+Last CONT STATUS fields: {"us": "30973000", "state": "STOPPED", "frames": "0", "gray": "0", "emitted": "0", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "0", "attempts": "1", "maxReopen": "0", "maxAlignment": "60", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "0", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+### C3 — evidence
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/resume_B2_retry1/live/C3_20261125_135745_512474+0000.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/power_compare_20261125/resume_B2_retry1/live/C3_20261125_135745_512474+0000.json`
+
+SHA-256: `94d8a5ccae55cfe90fb38db72eee5eb100c35f5feac80f70f66c40eea98a444f`
+
+Confirmed OFF interval 30.114821 s.
+Last periodic status 30.801227 s after first ALIGNED.
+
+```text
+POWER_COMPARE selected=C radio=ON client=CONNECTED_IDLE frames=DISABLED wifiMode=0
+WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29663717 episode=0 epoch=0 a=2 b=256 c=0 d=1
+CONT EVENT kind=ALIGNED us=29670787 episode=0 epoch=0 a=10560 b=2057 c=1 d=60
+CONT FIRST_HANDOVER transaction=1 candidate=2 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=2829783534 handoverEntryCycle=2829793416 callbackEntryCycle=2829792166 generationSampleCycle=2829794415 finalPreReopenCycle=2829794481 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0
+CONT EVENT kind=VALIDATION_FAULT us=29679129 episode=0 epoch=1 a=31 b=1 c=162 d=1
+Last CONT STATUS fields: {"us": "60472014", "state": "ACTIVE", "frames": "3758", "gray": "1252", "emitted": "1252", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "0", "attempts": "2", "maxReopen": "57", "maxAlignment": "60", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "2", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+### Startup panic versus post-ALIGNED failures
+
+The original B2 startup interrupt-watchdog remains one separate, incomplete
+attempt. Its partial dump is preserved, with complete-address decode above.
+It did not recur in B2 retry 1 or any later trial, so no new panic/backtrace
+needed decoding and no post-panic reset reason exists in this resumption.
+Do not infer that the startup issue is fixed from this single successful retry.
+
+B2 retry 1 and B3 passed transaction 1 and completed the 30-second observation
+windows with zero reported capture errors or validation faults. Together with
+original B1 these provide three valid B trials; original A1–A3 remain three
+valid A trials.
+
+C1 and C2 reproduced transaction-1 deadline failures after ALIGNED, not startup
+panics. Their reasons are SPI setup callback observed too late. Callback entry
+was 103.329167/102.779167 us and task observation 116.637500/116.087500 us.
+Both callback-entry times already exceeded 100 us; observations exceeded by
+16.637500/16.087500 us. Both preserve row/dot/bit evidence 1/128/4096, SPI
+ESP_OK, callbackSeen=1, reopened=0 and unreached CS-high dot audit. No refresh
+or grayscale frame was accepted in either trial.
+
+C3 did not have a transaction-1 deadline fatal and completed its observation
+window. However, its first candidate had a genuine row-31 validation fault
+(RCLK delta=1, DCLK=162 vs expected 128, filtered RD delta=1) at Core-1
+us=29679129, after first ALIGNED at us=29670787. Existing recovery discarded
+the first DMA candidate, observed SIGNAL_RETURN at us=29684701 and ALIGNED
+again at us=29687102. The first accepted transaction is transaction=1,
+candidate=2, with callback-entry 35.966667 us, task observation 45.337500 us.
+Its different descriptor/retry path means these values are not the same
+first-candidate comparison as C1/C2. No image had yet been accepted at the
+validation fault, so the existing Errors/Losses/Recoveries counters remain
+zero despite the recorded validation event. Full raw trace retains that event
+and discarded-DMA evidence; it is not a clean fault-free run. Sent stayed
+zero in every C trial, consistent with connected idle (image sending disabled).
+
+Combined outcome: three valid trials per A/B/C are now available, plus original
+incomplete B2. A and B had no transaction-1 deadline failures. C reproduced
+transaction-1 deadline failures in 2/3 trials; C3 instead had the initial
+validation fault followed by accepted capture. This is an observed mode
+association under one image, not isolation of the underlying latency cause.
+The unchanged LCD OFF baseline was used throughout; no LCD-removal comparison.
+
+Initial relay ON. Runner's final fresh query verified ON; no restoration write
+was necessary after successful C3 because relay already matched initial ON.
+A subsequent independent bounded Power query also returned {"POWER":"ON"}.
+Actual final relay state ON; serial port/aliases free on final lsof check.
+TTGO remains Mac-USB powered with the same diagnostic image. No firmware
+changes, uploads, additional power cycles, Git commits/pushes/merges or
+GitHub changes were performed.
+
+Local evidence: resume_B2_retry1/live/results.json and results.csv, raw logs
+and sidecars, per-trial timestamped events, global relay-events.jsonl,
+original-B2-decode.txt, verified-results.json, saved tested-runner.py and
+orchestration, host-tests.log, final-relay-query.json and hashes. All ignored.
+
+
+## 2026-11-25 — task-side descriptor lifecycle timing, connected idle (GMT)
+
+### Authorization, preserved baseline and implementation
+
+User's attached instructions explicitly authorized timing-only instrumentation,
+validation/build/upload and three connected-idle OFF/ON trials, retaining
+watchdog, 100-us deadline, LCD behaviour, pins/buffers/queues/priorities/core
+placement, RD checks and recovery rules. A deliberate first-candidate discard
+was explicitly out of scope; no such behaviour was implemented or run.
+
+Continued existing experiment/esp32-attract-sequence-recovery worktree at HEAD
+334cd0b plus preserved dirty work. No branch/ref/history/commit/push/PR/merge
+changes. Prior source/config/scripts archived before edits in
+diagnostics/descriptor_timing_20261125/before-source.tgz with before.diff and
+before-status.txt. Prior matching ELF/bin copied as prior.elf/prior.bin;
+original firmware images and prior trial raw logs were retained. New exact
+tested source/scripts/config are in tested-source.tgz.
+
+Lifecycle established from current source and the installed driver's public
+spi_slave.h API contract:
+- setup() on Core 1 initializes SPI and queues all eight original descriptors.
+  The driver documents ISR affinity to the core calling spi_slave_initialize.
+- onSetup publishes armed descriptor, callback-entry cycle and generation.
+  Callback may execute before spi_slave_queue_trans returns.
+- contOpen opens the currently armed descriptor at alignment. At row 31 CS is
+  closed; fastReopen waits for the NEXT descriptor's setup generation/callback,
+  then audits DCLK and reopens within the existing deadline.
+- Completed descriptor is retrieved with spi_slave_get_trans_result only
+  AFTER fastReopen. Core-0 worker requeues accepted completed buffers after
+  pixel/CRC handling. Existing recovery retrieves/requeues suspect buffers
+  on Core 1 and realigns. Handover entry is not queue entry.
+
+Added src/descriptor_trace.h behind DMD_DESCRIPTOR_TRACE, a new environment
+ttgo_tdisplay_dmd_replica_descriptor_trace extending power_compare, helper
+upload allowlist, read-only scripts/analyse_descriptor_log.py and host tests.
+The underlying onSetup, onRow and fastReopen function bodies are byte-identical
+to the pre-edit source snapshot. No ISR instrumentation was added. Existing
+callback cycle timestamps are reused with descriptor/generation identity.
+Calls to existing queue/retrieval APIs are bracketed in task context; API
+arguments, order and return decisions retained. Additional task-side records
+follow contOpen and fastReopen (after CS decision), and preserve validation
+fault/discard/retry paths. No validation condition, automatic resync or
+experimental discard was added. Current LCD remains OFF; WebSocket stays
+connected idle with image offers/sends disabled, same task priorities/core.
+
+Storage is two append-only 48-entry arrays (one writer task context per core),
+with release/acquire commit counts, lost-record counters, no dynamic memory,
+no locks/printing in callbacks. Initial-candidate records freeze after first
+accepted handover or fatal; first two worker requeue calls are retained.
+Core-0 telemetry prints immutable records after a 200-ms defer. Records are
+bounded, never overwritten; all three logs have zero lost records and an
+explicit DESC TRACE end. Routine timeout polls are not recorded, to avoid
+evicting successful descriptor retrieval evidence.
+
+Record schema (DESC commonUs is shared esp_timer_get_time, 64-bit):
+- QUEUE / GET_RESULT: descriptor is actual queued/returned pointer; generation
+  and nextGeneration are global generations sampled before/after the call,
+  not assertions of descriptor ownership. a/b=calling-core entry/return cycle,
+  c=esp_err_t, d=common-clock call duration us. commonUs is call entry;
+  commonUs+d is return. GET_RESULT retains successful retrievals only.
+- STARTUP_ARMED: descriptor/generation plus a=existing callback-entry cycle.
+- ALIGNED: current descriptor/generation/candidate/next accepted transaction,
+  a=existing callback cycle; commonUs is post-open snapshot time.
+- HANDOVER: descriptor/generation is COMPLETED; next/nextGeneration is NEXT
+  armed descriptor/setup generation. a=deadline start, b=next callback entry,
+  c=task observation, d=existing handover entry, e=pre-reopen cycle or zero
+  when unreached. RESULT links returned/expected descriptor, SPI result,
+  bits, ReopenError, reopened flag and post-write cycle when reached.
+- VALIDATION_FAULT: a=slot, b=RCLK delta, c=DCLK delta, d=filtered-RD delta,
+  e=notification count, with original candidate/current descriptor.
+- DISCARD_RESULT / DISCARDED: reclaimed pointer, generation and bits/probe;
+  DISCARDED links next armed descriptor/generation and c=its callback cycle.
+
+Generic snapshots bracket the shared-clock read with calling-core cycles
+anchorBefore/anchorAfter. Analysis maps a callback to a common-clock interval
+only on the documented ISR core and a known-near callback snapshot: startup
+armed before one possible cycle wrap, newly observed handover generation, or
+new setup generation during discard. Includes the anchor bracket and 1-us
+quantization. Reuses that callback mapping for later alignment, rather than
+subtracting 29 seconds of wrapped cycle counts. Never subtracts Core-0 cycle
+values from Core-1 values. Most recent successful queue instance is matched
+by descriptor pointer and common-clock ordering, not by buffer slot alone.
+Unmatched/ambiguous callback intervals are unavailable, not invented.
+
+Descriptor idle definition used below: elapsed software time from matched
+setup callback-entry to post-contOpen ALIGNED snapshot. This measures how
+long the descriptor was armed before that snapshot; includes a few post-open
+instructions and is NOT an electrical idle-time measurement. Also report
+queue-return-to-alignment age and queue-entry-to-callback wait separately.
+
+### Validation, toolchain and commands
+
+35 host tests PASS, including same-core cycle wrap, cross-core rejection,
+unknown-age rejection, descriptor matching, legitimate callback-before-queue-
+return overlap, Tasmota ambiguity/readback and bounded serial drain.
+Build PASS 7.981 s, RAM 75016 bytes, flash 886089 bytes, PlatformIO Core 6.1.13,
+Python 3.12.2, espressif32 6.3.2, Arduino ESP32 2.0.9, Xtensa
+8.4.0+2021r2-patch5, esptool 4.5.1. Existing TOUCH_CS-not-defined TFT warning;
+PIO multiple-core/version notice informational. No packages upgraded.
+
+```sh
+export PATH=/Library/Frameworks/Python.framework/Versions/3.12/bin:$PATH
+python3 -m unittest discover -s scripts -p 'test_*.py'
+sh scripts/build.sh ttgo_tdisplay_dmd_replica_descriptor_trace
+python3 scripts/power_compare.py --modes C --upload-environment ttgo_tdisplay_dmd_replica_descriptor_trace --output diagnostics/descriptor_timing_20261125/dry-run
+python3 -u scripts/power_compare.py --live --modes C --upload-environment ttgo_tdisplay_dmd_replica_descriptor_trace --output diagnostics/descriptor_timing_20261125/live
+```
+
+Runner uses existing verified upload helper, explicit port and --confirm-upload
+while relay is verified OFF; upload PASS 56.781 s with verified flash hashes,
+followed by normal upload reset. Exact raw log paths were then passed to the
+new analyser, with per-log .descriptors.json and analysed-results.json retained.
+An initial attempt to write an analyser summary under the worktree from the
+sandbox was denied (PermissionError); read-only analysis to /private/tmp and
+approved evidence writes succeeded. No acquisition was repeated for that error.
+
+Dry run performed Power queries only and verified ON throughout. Live initial
+relay ON; verified CP2104 USB 10C4:EA60 serial 02073BE4, free cu/tty aliases,
+115200 baud. Each trial logs before explicit RTS/EN reset with DTR inactive;
+TTGO USB power unchanged. Expected J603 level shifters/common ground/local
+CS jumper and pins inferred unchanged, not physically re-inspected. Fish Tales
+normal operation/attract mode per user, no machine diagnostic-pattern changes.
+Fresh WAITING_STARTUP, Loki association and TTGO WS ready=1 were verified before
+each ON, with at least 30 s confirmed OFF. Existing bounds remain readiness
+90 s, signal-return 60 s, alignment 30 s, observation 30 s after ALIGNED or
+first fatal. Startup panic/incomplete prerequisite stops batch; post-ALIGNED
+deadline fatal counts and permits next trial. Host now retains a 15-s bounded
+drain for either readiness or post-ON panic, stopping batch on panic. No panic
+occurred, so there is no new watchdog trace to decode; matching ELF retained.
+
+Tested hashes (full source/config/scripts manifest in sha256.json):
+- `src/main.cpp`: `73b29f7b6d9e2fef3a99954c15291063e4b6d5a66a2ccbb6b1e5958b2bb5d81a`
+- `src/continuous_loop.h`: `7246a4f5a098c906795358765c017c590a49d7baecb7b6b5d705e86013f18a8c`
+- `src/continuous_state.h`: `aa98bde5eba31b84163269008a91ae65419a8f8d6fe34aaf7784bfe9505bbaa6`
+- `src/descriptor_trace.h`: `4c27a2a17785e27cd9cbff167f655d75494160f481b4c4cc6ce50947906d7d66`
+- `platformio.ini`: `703e0ef9fc21cd46dca7a6718bd7802beecf21f495dee41e4f72c2be0c496909`
+- `scripts/power_compare.py`: `47dd3be5b173b2e242d31fd5adbb94a5d1c8fdb8e8427f83fb971b1717afb039`
+- `scripts/analyse_descriptor_log.py`: `1294ebb01b2bc8378586d3f7211182d710fa5c6602e23577a872bc740dd7b55d`
+- `diagnostics/descriptor_timing_20261125/firmware.elf`: `a5aeb653fba948e329abd7d28e7ab8726adad79ee398cf3eb38b4004d1cc407a`
+- `diagnostics/descriptor_timing_20261125/firmware.bin`: `12514f35551f8c42de4bb1a6c11068790a603db1a738d9f4c2374a75bb931799`
+
+### Measured outcomes
+
+All times below are deadline-relative Core-1 us, except stated descriptor age.
+Zero Errors is the existing periodic counter, not proof of no startup fault.
+
+| Trial | Outcome | First handover candidate/tx | Callback us | Observation us | Reopen us | Worst us | Accepted refreshes | Gray | Errors counter | Validation faults |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| C1 | FATAL | 1/1 | 86.804 | 100.146 | unreached | 100.146 | 0 | 0 | 0 | 0 |
+| C2 | OBSERVED | 2/1 | 35.417 | 48.758 | 49.083 | 64.721 | 3769 | 1256 | 0 | 1 |
+| C3 | OBSERVED | 2/1 | 35.842 | 49.183 | 49.508 | 68.783 | 3767 | 1255 | 0 | 1 |
+
+### Descriptor trial C1
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/descriptor_timing_20261125/live/C1_20261125_142631_588370+0000.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/descriptor_timing_20261125/live/C1_20261125_142631_588370+0000.json`
+
+Descriptor analysis: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/descriptor_timing_20261125/live/C1_20261125_142631_588370+0000.descriptors.json`
+
+Raw SHA-256: `3b5605dcb57a50508c0a4d141290322bf4bfd5cbbdaa445652f4efb1ecde8165`
+
+Confirmed OFF interval 30.114145 s; startup/readiness PASS;
+port_closed=True, serial_error=None, panic=False.
+
+Candidate 1 / transaction 1 aligned descriptor
+3FFCB2E0 generation 1. Queue Core 1,
+entry 743721 us, return 743815 us
+(shared timer), duration 94 us.
+Queue-return-to-alignment age 28917957 us.
+Armed-to-alignment snapshot age [28917967.808333, 28917969.333333] us.
+
+First handover identity/timing:
+```json
+{
+  "candidate": 1,
+  "transaction": 1,
+  "core": 1,
+  "completed": {
+    "descriptor": "3FFCB2E0",
+    "generation": 1,
+    "callback_common_us_bounds": [
+      743802.6666666666,
+      743804.1916666667
+    ],
+    "callback_anchor": "STARTUP_ARMED",
+    "queue_core": 1,
+    "queue_entry_common_us": 743721,
+    "queue_return_common_us": 743815,
+    "queue_call_us": 94,
+    "queue_entry_to_callback_us_bounds": [
+      81.66666666662786,
+      83.19166666665114
+    ],
+    "queue_return_to_callback_us_bounds": [
+      -12.333333333372138,
+      -10.808333333348855
+    ]
+  },
+  "next": {
+    "descriptor": "3FFCB30C",
+    "generation": 2,
+    "callback_common_us_bounds": [
+      29671467.491666667,
+      29671469.016666666
+    ],
+    "callback_anchor": "HANDOVER",
+    "queue_core": 1,
+    "queue_entry_common_us": 753331,
+    "queue_return_common_us": 753340,
+    "queue_call_us": 9,
+    "queue_entry_to_callback_us_bounds": [
+      28918136.491666667,
+      28918138.016666666
+    ],
+    "queue_return_to_callback_us_bounds": [
+      28918127.491666667,
+      28918129.016666666
+    ]
+  },
+  "deadline_start_cycle": 2824040961,
+  "handover_entry_cycle": 2824063992,
+  "callback_entry_cycle": 2824061794,
+  "observation_cycle": 2824064996,
+  "pre_reopen_cycle": 0,
+  "handover_entry_us": 95.9625,
+  "callback_entry_us": 86.80416666666666,
+  "observation_us": 100.14583333333333,
+  "pre_reopen_us": null,
+  "callback_to_observation_us": 13.341666666666667,
+  "result_descriptor": "3FFCB2E0",
+  "spi_result": 0,
+  "bits": 4096,
+  "reopen_error": 1,
+  "reopened": false,
+  "reopen_us": null
+}
+```
+
+Queue/retrieval boundaries (common timer us; calling-core cycles retained in raw):
+
+| Kind | Core | Descriptor | Entry us | Return us | Duration us |
+| --- | ---: | --- | ---: | ---: | ---: |
+| QUEUE | 1 | 3FFCB2E0 | 743721 | 743815 | 94 |
+| QUEUE | 1 | 3FFCB30C | 753331 | 753340 | 9 |
+| QUEUE | 1 | 3FFCB338 | 762821 | 762829 | 8 |
+| QUEUE | 1 | 3FFCB364 | 772313 | 772321 | 8 |
+| QUEUE | 1 | 3FFCB390 | 781805 | 781813 | 8 |
+| QUEUE | 1 | 3FFCB3BC | 791295 | 791303 | 8 |
+| QUEUE | 1 | 3FFCB3E8 | 800785 | 800793 | 8 |
+| QUEUE | 1 | 3FFCB414 | 810289 | 810297 | 8 |
+| GET_RESULT | 1 | 3FFCB2E0 | 29671516 | 29671542 | 26 |
+
+Original result evidence:
+```text
+WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29654827 episode=0 epoch=0 a=2 b=288 c=0 d=1
+CONT EVENT kind=ALIGNED us=29661777 episode=0 epoch=0 a=13202 b=2079 c=1 d=76
+CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=FAIL reason="SPI setup callback observed too late" cyclesPerUs=240 deadlineStartCycle=2824040961 handoverEntryCycle=2824063992 callbackEntryCycle=2824061794 generationSampleCycle=2824064996 finalPreReopenCycle=0 callbackSeen=1 preReopenReached=0 reopened=0 rowObserved=1 dotObserved=128 csHighDotObserved=-1 bitsObserved=4096 spiResult=0
+CONT HANDOVER_FAIL transaction=1 candidate=1 reason="SPI setup callback observed too late" handoverCycles=24035 cyclesPerUs=240 limitUs=100 rowExpected=1 rowObserved=1 dotExpected=128 dotObserved=128 csHighDotExpected=0 csHighDotObserved=-1 csHighDotSampled=0 bitsExpected=4096 bitsObserved=4096 bitsKnown=1 spiResult=0 deadlineStartCycle=2824040961 callbackEntryCycle=2824061794 generationSampleCycle=2824064996 callbackSeen=1
+CONT EVENT kind=FATAL us=29703549 episode=0 epoch=0 a=0 b=0 c=0 d=0
+CONT FATAL reason=SPI setup callback observed too late
+Last CONT STATUS: {"us": "30516195", "state": "STOPPED", "frames": "0", "gray": "0", "emitted": "0", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "0", "attempts": "1", "maxReopen": "0", "maxAlignment": "76", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "0", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+### Descriptor trial C2
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/descriptor_timing_20261125/live/C2_20261125_142703_734960+0000.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/descriptor_timing_20261125/live/C2_20261125_142703_734960+0000.json`
+
+Descriptor analysis: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/descriptor_timing_20261125/live/C2_20261125_142703_734960+0000.descriptors.json`
+
+Raw SHA-256: `6744e69040c43f7a911d789bb80fba2f516b3891d0fb0e4049d13d58868b59a5`
+
+Confirmed OFF interval 30.160167 s; startup/readiness PASS;
+port_closed=True, serial_error=None, panic=False.
+
+Candidate 1 / transaction 1 aligned descriptor
+3FFCB2E0 generation 1. Queue Core 1,
+entry 743712 us, return 743806 us
+(shared timer), duration 94 us.
+Queue-return-to-alignment age 28977974 us.
+Armed-to-alignment snapshot age [28977983.370833, 28977984.958333] us.
+Candidate 2 / transaction 1 aligned descriptor
+3FFCB30C generation 2. Queue Core 1,
+entry 753323 us, return 753331 us
+(shared timer), duration 8 us.
+Queue-return-to-alignment age 28986883 us.
+Armed-to-alignment snapshot age [8082.137500, 8083.758333] us.
+
+First handover identity/timing:
+```json
+{
+  "candidate": 2,
+  "transaction": 1,
+  "core": 1,
+  "completed": {
+    "descriptor": "3FFCB30C",
+    "generation": 2,
+    "callback_common_us_bounds": [
+      29732130.241666667,
+      29732131.8625
+    ],
+    "callback_anchor": "DISCARDED",
+    "queue_core": 1,
+    "queue_entry_common_us": 753323,
+    "queue_return_common_us": 753331,
+    "queue_call_us": 8,
+    "queue_entry_to_callback_us_bounds": [
+      28978807.241666667,
+      28978808.8625
+    ],
+    "queue_return_to_callback_us_bounds": [
+      28978799.241666667,
+      28978800.8625
+    ]
+  },
+  "next": {
+    "descriptor": "3FFCB338",
+    "generation": 3,
+    "callback_common_us_bounds": [
+      29748413.904166665,
+      29748415.429166667
+    ],
+    "callback_anchor": "HANDOVER",
+    "queue_core": 1,
+    "queue_entry_common_us": 762812,
+    "queue_return_common_us": 762821,
+    "queue_call_us": 9,
+    "queue_entry_to_callback_us_bounds": [
+      28985601.904166665,
+      28985603.429166667
+    ],
+    "queue_return_to_callback_us_bounds": [
+      28985592.904166665,
+      28985594.429166667
+    ]
+  },
+  "deadline_start_cycle": 2842521036,
+  "handover_entry_cycle": 2842531734,
+  "callback_entry_cycle": 2842529536,
+  "observation_cycle": 2842532738,
+  "pre_reopen_cycle": 2842532802,
+  "handover_entry_us": 44.575,
+  "callback_entry_us": 35.416666666666664,
+  "observation_us": 48.75833333333333,
+  "pre_reopen_us": 49.025,
+  "callback_to_observation_us": 13.341666666666667,
+  "result_descriptor": "3FFCB30C",
+  "spi_result": 0,
+  "bits": 4096,
+  "reopen_error": 0,
+  "reopened": true,
+  "reopen_us": 49.083333333333336
+}
+```
+
+Queue/retrieval boundaries (common timer us; calling-core cycles retained in raw):
+
+| Kind | Core | Descriptor | Entry us | Return us | Duration us |
+| --- | ---: | --- | ---: | ---: | ---: |
+| QUEUE | 1 | 3FFCB2E0 | 743712 | 743806 | 94 |
+| QUEUE | 1 | 3FFCB30C | 753323 | 753331 | 8 |
+| QUEUE | 1 | 3FFCB338 | 762812 | 762821 | 9 |
+| QUEUE | 1 | 3FFCB364 | 772304 | 772312 | 8 |
+| QUEUE | 1 | 3FFCB390 | 781796 | 781804 | 8 |
+| QUEUE | 1 | 3FFCB3BC | 791287 | 791295 | 8 |
+| QUEUE | 1 | 3FFCB3E8 | 800776 | 800785 | 9 |
+| QUEUE | 1 | 3FFCB414 | 810273 | 810281 | 8 |
+| GET_RESULT | 1 | 3FFCB2E0 | 29732247 | 29732279 | 32 |
+| QUEUE | 1 | 3FFCB2E0 | 29732342 | 29732362 | 20 |
+| GET_RESULT | 1 | 3FFCB30C | 29748451 | 29748453 | 2 |
+| QUEUE | 0 | 3FFCB30C | 29748758 | 29748810 | 52 |
+| QUEUE | 0 | 3FFCB338 | 29756770 | 29756782 | 12 |
+
+Original result evidence:
+```text
+WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29710818 episode=0 epoch=0 a=1 b=128 c=0 d=1
+CONT EVENT kind=ALIGNED us=29721785 episode=0 epoch=0 a=11654 b=2049 c=1 d=77
+CONT FIRST_HANDOVER transaction=1 candidate=2 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=2842521036 handoverEntryCycle=2842531734 callbackEntryCycle=2842529536 generationSampleCycle=2842532738 finalPreReopenCycle=2842532802 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0
+CONT EVENT kind=WAITING_STARTUP_RETRY us=29732194 episode=0 epoch=1 a=0 b=0 c=0 d=0
+CONT EVENT kind=VALIDATION_FAULT us=29732201 episode=0 epoch=1 a=31 b=1 c=137 d=1
+CONT EVENT kind=DISCARDED_DMA us=29732396 episode=0 epoch=1 a=4096 b=0 c=2 d=0
+DESC kind=VALIDATION_FAULT core=1 index=10 descriptor=3FFCB2E0 next=00000000 generation=1 nextGeneration=0 candidate=1 transaction=1 commonUs=29732148 anchorBefore=2838625395 anchorAfter=2838625521 a=31 b=1 c=137 d=1 e=1
+Last CONT STATUS: {"us": "60620131", "state": "ACTIVE", "frames": "3769", "gray": "1256", "emitted": "1256", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "0", "attempts": "2", "maxReopen": "64", "maxAlignment": "77", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "1", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+### Descriptor trial C3
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/descriptor_timing_20261125/live/C3_20261125_142805_961519+0000.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/descriptor_timing_20261125/live/C3_20261125_142805_961519+0000.json`
+
+Descriptor analysis: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/descriptor_timing_20261125/live/C3_20261125_142805_961519+0000.descriptors.json`
+
+Raw SHA-256: `63dbc806a8da30df6883ed305e5d801ba79dcf14ac10788c1e8db9bfc230c4e5`
+
+Confirmed OFF interval 30.081905 s; startup/readiness PASS;
+port_closed=True, serial_error=None, panic=False.
+
+Candidate 1 / transaction 1 aligned descriptor
+3FFCB2E0 generation 1. Queue Core 1,
+entry 743715 us, return 743809 us
+(shared timer), duration 94 us.
+Queue-return-to-alignment age 28871950 us.
+Armed-to-alignment snapshot age [28871960.370833, 28871961.895833] us.
+Candidate 2 / transaction 1 aligned descriptor
+3FFCB30C generation 2. Queue Core 1,
+entry 753325 us, return 753333 us
+(shared timer), duration 8 us.
+Queue-return-to-alignment age 28878732 us.
+Armed-to-alignment snapshot age [8084.762500, 8086.287500] us.
+
+First handover identity/timing:
+```json
+{
+  "candidate": 2,
+  "transaction": 1,
+  "core": 1,
+  "completed": {
+    "descriptor": "3FFCB30C",
+    "generation": 2,
+    "callback_common_us_bounds": [
+      29623978.7125,
+      29623980.2375
+    ],
+    "callback_anchor": "DISCARDED",
+    "queue_core": 1,
+    "queue_entry_common_us": 753325,
+    "queue_return_common_us": 753333,
+    "queue_call_us": 8,
+    "queue_entry_to_callback_us_bounds": [
+      28870653.7125,
+      28870655.2375
+    ],
+    "queue_return_to_callback_us_bounds": [
+      28870645.7125,
+      28870647.2375
+    ]
+  },
+  "next": {
+    "descriptor": "3FFCB338",
+    "generation": 3,
+    "callback_common_us_bounds": [
+      29640265.841666665,
+      29640267.366666667
+    ],
+    "callback_anchor": "HANDOVER",
+    "queue_core": 1,
+    "queue_entry_common_us": 762815,
+    "queue_return_common_us": 762823,
+    "queue_call_us": 8,
+    "queue_entry_to_callback_us_bounds": [
+      28877450.841666665,
+      28877452.366666667
+    ],
+    "queue_return_to_callback_us_bounds": [
+      28877442.841666665,
+      28877444.366666667
+    ]
+  },
+  "deadline_start_cycle": 2816564599,
+  "handover_entry_cycle": 2816575399,
+  "callback_entry_cycle": 2816573201,
+  "observation_cycle": 2816576403,
+  "pre_reopen_cycle": 2816576467,
+  "handover_entry_us": 45.0,
+  "callback_entry_us": 35.84166666666667,
+  "observation_us": 49.18333333333333,
+  "pre_reopen_us": 49.45,
+  "callback_to_observation_us": 13.341666666666667,
+  "result_descriptor": "3FFCB30C",
+  "spi_result": 0,
+  "bits": 4096,
+  "reopen_error": 0,
+  "reopened": true,
+  "reopen_us": 49.50833333333333
+}
+```
+
+Queue/retrieval boundaries (common timer us; calling-core cycles retained in raw):
+
+| Kind | Core | Descriptor | Entry us | Return us | Duration us |
+| --- | ---: | --- | ---: | ---: | ---: |
+| QUEUE | 1 | 3FFCB2E0 | 743715 | 743809 | 94 |
+| QUEUE | 1 | 3FFCB30C | 753325 | 753333 | 8 |
+| QUEUE | 1 | 3FFCB338 | 762815 | 762823 | 8 |
+| QUEUE | 1 | 3FFCB364 | 772306 | 772315 | 9 |
+| QUEUE | 1 | 3FFCB390 | 781799 | 781807 | 8 |
+| QUEUE | 1 | 3FFCB3BC | 791289 | 791297 | 8 |
+| QUEUE | 1 | 3FFCB3E8 | 800779 | 800787 | 8 |
+| QUEUE | 1 | 3FFCB414 | 810275 | 810283 | 8 |
+| GET_RESULT | 1 | 3FFCB2E0 | 29624095 | 29624127 | 32 |
+| QUEUE | 1 | 3FFCB2E0 | 29624190 | 29624210 | 20 |
+| GET_RESULT | 1 | 3FFCB30C | 29640302 | 29640304 | 2 |
+| QUEUE | 0 | 3FFCB30C | 29640609 | 29640662 | 53 |
+| QUEUE | 0 | 3FFCB338 | 29648620 | 29648632 | 12 |
+
+Original result evidence:
+```text
+WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29599821 episode=0 epoch=0 a=1 b=128 c=0 d=1
+CONT EVENT kind=ALIGNED us=29615764 episode=0 epoch=0 a=19254 b=4175 c=2 d=77
+CONT FIRST_HANDOVER transaction=1 candidate=2 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=2816564599 handoverEntryCycle=2816575399 callbackEntryCycle=2816573201 generationSampleCycle=2816576403 finalPreReopenCycle=2816576467 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0
+CONT EVENT kind=WAITING_STARTUP_RETRY us=29624042 episode=0 epoch=1 a=0 b=0 c=0 d=0
+CONT EVENT kind=VALIDATION_FAULT us=29624049 episode=0 epoch=1 a=31 b=1 c=135 d=1
+CONT EVENT kind=DISCARDED_DMA us=29624240 episode=0 epoch=1 a=4096 b=0 c=2 d=0
+DESC kind=VALIDATION_FAULT core=1 index=10 descriptor=3FFCB2E0 next=00000000 generation=1 nextGeneration=0 candidate=1 transaction=1 commonUs=29623996 anchorBefore=2812668424 anchorAfter=2812668550 a=31 b=1 c=135 d=1 e=1
+Last CONT STATUS: {"us": "60495133", "state": "ACTIVE", "frames": "3767", "gray": "1255", "emitted": "1255", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "0", "attempts": "2", "maxReopen": "68", "maxAlignment": "77", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "2", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+### Interpretation, limitations and comparison to prior evidence
+
+C1 failed accepted transaction 1/candidate 1, completing descriptor 3FFCB2E0
+generation 1 and waiting for descriptor 3FFCB30C generation 2. Callback entry
+86.804167 us was within deadline, but observation 100.145833 us was 35 cycles
+late. No CS reopen/pre-reopen audit reached; 1/128/4096 row/dot/bits, SPI ESP_OK.
+Original armed descriptor age at alignment was ~28.917969 s. The NEXT descriptor
+had been queued at 0.753331 s and its callback occurred ~29.671468 s: the
+~28.918137 s queue-to-callback interval includes intentional idle/earlier DMA
+activity and must not be called driver queue-call latency. Initial descriptor
+queue call itself was 94 us; other initial queue calls 8–9 us. Initial callback
+occurred ~11–12 us BEFORE that queue call returned, a legitimate overlap.
+Successful result retrieval was after handover and took 26 us, therefore cannot
+explain the already late observation. No queue API call occurred in the
+deadline-to-next-callback interval; the next descriptor was queued at startup.
+
+C2/C3 first candidates both aligned descriptor 3FFCB2E0 generation 1 after
+~28.978/28.872 s armed. Both had natural row-31 validation faults: DCLK 137/135
+vs 128, RCLK=1, filtered RD=1, notifications=1. Existing recovery reclaimed
+4096-bit DMA result, requeued the discarded descriptor on Core 1 and realigned
+to descriptor 3FFCB30C generation 2. This descriptor had only been armed for
+~8.083/~8.086 ms at the new alignment, despite still being ~29 seconds old
+since queue return. Accepted transaction 1/candidate 2 then handed over to
+3FFCB338 generation 3 with callback 35.416667/35.841667 us and successful
+reopen 49.083333/49.508333 us. Both completed 30-second post-ALIGNED observation
+windows; counters are last periodic samples, not atomic final dumps. Errors
+remained 0 because the validation faults occurred before the first accepted
+image; the actual fault/discard events are explicitly preserved above. No
+intentional discard was added. No clean first-candidate success occurred in
+this three-trial set.
+
+All three measured next-callback-to-task-observation spans equal 3202 cycles
+(13.341667 us). Handover marker is after callback by 2198 cycles, and then
+observation follows 1004 cycles later. These are software points, not queue
+entry or physical hardware-ready timestamps. The different total first- versus
+retry-candidate timings are already present by callback entry. These data do
+not separate driver dequeue/setup execution, interrupt pending/delivery,
+callback return/task scheduling, cache effects or source waveform variation.
+No direct SPI-ready/interrupt/dequeue probe was added. Core-0 worker requeue
+latencies (first calls 52/53 us, next 12 us) are separate calls after accepted
+handover; no later setup callback was retained for those queue instances, so
+no worker-queue-to-callback interval is asserted.
+
+Compared with the earlier same-day connected-idle trials (two failures with
+callback ~103 us/observation ~116 us, one natural-discard success), this image
+has one failure with ~86.8/100.15 us and two natural-discard successes. The
+relative ordering supports investigating ARMED waiting time and the changed
+initial-versus-recovery path rather than treating all queue age as the same.
+It does not establish that descriptor age causes the failure or that a discard
+is a fix. Added call wrappers/snapshots, static storage, call-site register/stack
+and linked code/cache layout can alter execution despite identical callback
+and fastReopen source. Record-bracket widths bound only the timer read; full
+instrumentation overhead is not independently calibrated. No assumed overhead
+was subtracted; old/new absolute latencies are not timing-equivalent controls.
+
+All three trial startups/prerequisites verified; no watchdog/panic/new backtrace.
+Initial relay ON. Runner final query and subsequent independent bounded Power
+query verified ON. All ports closed; final lsof cu/tty aliases found no holder.
+TTGO remains USB-powered with the instrumented diagnostic image. Original
+firmware and historical evidence unchanged. Raw .txt, .json sidecars, descriptor
+analyses, relay/serial event timestamps, exact source/tool/hash/build/upload/test
+records and matched ELF/bin remain local under descriptor_timing_20261125/.
+
+### Proposed controlled-discard comparison — REVIEW ONLY, NOT IMPLEMENTED
+
+Prepare one runtime-selectable image with two explicit treatments, preserving
+the instrumented baseline, connected-idle prerequisites, OFF interval, LCD,
+watchdog and 100-us limit for accepted handovers. Alternate three trials per
+treatment (six total), using the same reset/power procedure:
+1. CONTROL: existing acquisition/recovery path, no deliberate discard. Retain
+   natural first-candidate faults as results; do not exclude or retry them.
+2. DISCARD_FIRST: exactly one clearly marked experimental first-candidate
+   discard, using audited existing ownership-safe reclaim/realignment mechanics
+   before any candidate is published. Record its descriptor/generation, clock/
+   SPI length checks, reason and discarded byte/frame counts. Do not call this
+   discarded candidate a passed deadline check. Require the next accepted
+   candidate to meet every existing validation and 100-us handover check.
+
+Before approval/implementation, specify the precise trigger and prove safe
+CS/driver ownership/descriptor-generation handling. Stop on unsafe ownership
+or missing prerequisites; never relax filtering/deadlines to force a result.
+Compare candidate-1 faults, first accepted candidate, armed-to-alignment age,
+next-callback/task/reopen timing and 30-second outcomes. A discard intervention
+also changes descriptor identity, clock/CS history, interrupt/driver state and
+recovery path: it is a test of that transition, not a pure isolation of idle
+duration. If both variants fail or differ, waveform/driver-internal timing may
+still be required. This proposal requires a separately authorized implementation
+and live run. No behaviour-changing comparison was implemented or executed.
+
+
+### Relay finishing-state preference — 2026-11-25T15:01:45.277282+00:00
+
+User requested relay OFF by default. Sent explicit Power OFF with independent
+fresh Power readback, then a second query confirmed OFF. Future tests should
+finish with Fish Tales OFF unless the user explicitly specifies another final
+state. This supersedes the earlier restore-initial preference for future work;
+existing historical runner/evidence retains its original semantics and must
+be configured or adapted to this preference before another live batch. No
+Tasmota power-on configuration, firmware, serial connection or reset changed.
+
+
+## 2026-11-25 — controlled first-candidate discard comparison: pre-implementation audit
+
+User attached authorization covers one runtime-selectable image and six alternating
+CONTROL/DISCARD_FIRST trials; final relay must be OFF. Preserve all prior evidence,
+firmware and dirty work; no Git mutations/publication. Snapshots under
+diagnostics/discard_compare_20261125/.
+
+Safe trigger established before implementation: after candidate 1 passes every
+existing row-31 clock/filtered-RD/notification check, CS is already HIGH and the
+completed DMA candidate has not been published. DISCARD_FIRST consumes a one-shot
+flag, records an explicit experimental-discard event, enters the existing waiting
+state/epoch transition and schedules reclaim rather than calling fastReopen.
+Neither frame/transaction publication nor a passing handover is credited.
+
+Use existing contDiscard with experimental-only strict checks: successful get-result
+must return the exact expected descriptor owned by this application, correct user
+pointer, trans_len=4096 bits; wait at most existing 2 ms for exactly one setup
+generation advance, require a different valid next descriptor with valid user.
+Only then clear/reinitialize the application-owned reclaimed descriptor and queue
+it. Require successful queue return. Keep CS HIGH until the existing genuine-clock
+initialMarker and contOpen checks establish new alignment. Do not manufacture
+alignment, clear PCNT or lower deadlines. Bound the experimental pending-reclaim
+phase to 50 ms; disable zero-clock probing for this experimental reclaim. Any
+unsafe pointer/generation/length/queue result or bounded-reclaim timeout is fatal
+and ends the host batch. All normal recovery decisions remain unchanged.
+
+Natural candidate-1 validation fault, timeout or dirty failed alignment suppresses
+the experimental trigger; retain its original recovery and never discard another
+candidate to obtain the intended treatment. CONTROL shares this image and takes
+its original path. Variant acknowledgement is required before host power-on.
+No deliberate-discard implementation or hardware action preceded this audit entry.
+
+### Controlled-discard implementation and validation
+
+Implemented one environment ttgo_tdisplay_dmd_replica_discard_compare, inheriting
+the descriptor-trace/power-compare diagnostic, adding DMD_DISCARD_COMPARE.
+Added portable discard_policy.h, runtime state/reporting, scripts/compare_discard.py
+and exact-policy host tests. C selects CONTROL, D selects DISCARD_FIRST; both
+map to network mode C (Loki/WebSocket connected idle, image sends disabled).
+Variant acknowledgement is required before host power-on. Selection is immutable
+for that boot. The two treatments share a single image.
+
+The trigger is after all existing candidate-1 row-31 validation, with CS already
+HIGH, before fastReopen. The explicit experimental candidate is never credited
+a passed handover, accepted sequence or worker publication. The one-shot policy
+excludes candidate 1 from publication after triggering. Natural candidate-1
+validation failure, RCLK timeout or dirty failed alignment takes precedence,
+records its disposition and suppresses deliberate discard of later candidates.
+Strict experimental checks and 50-ms pending-reclaim bound implement the audit
+above; only experimental reclaim suppresses zero-clock probing. Normal recovery
+conditions and API arguments/order remain unchanged. Ownership/publication
+failures stop the host batch even if ALIGNED was already printed.
+
+Callbacks onSetup/onRow and fastReopen bodies match preserved source byte-for-byte.
+Watchdog, 100-us deadline, LCD OFF, pins, SPI mode/driver configuration, original
+buffer count/size, queue depth, priorities/core placement and network workload
+unchanged. New source control branch and logging can still alter instruction/
+cache/register timing; the current image is the control for this experiment.
+No inference of calibrated instrumentation overhead is made.
+
+The runner reuses power_compare.trial, verified Tasmota control and 15-s panic
+drain. It explicitly observes 30 s from receipt of the first accepted-handover
+PASS record (conservative later software receipt), rather than first ALIGNED.
+First acceptance is bounded to 30 s after alignment; other bounds remain
+readiness 90 s, signal 60 s, alignment 30 s; confirmed OFF minimum 30 s.
+Planned order CONTROL1, DISCARD_FIRST1, CONTROL2, DISCARD_FIRST2, CONTROL3,
+DISCARD_FIRST3; no replacement of natural-fault trials. Final policy is OFF
+regardless of initial state; cleanup sends explicit OFF and performs fresh
+readbacks. No TOGGLE, unbounded HTTP waits or blind write retries.
+
+40 host tests PASS. Tests compile/execute the exact portable firmware policy
+for variant parsing, one-shot eligibility, natural-fault precedence, discarded
+candidate publication prohibition, strict completion/next-generation ownership
+checks including wrap; host tests cover order, final OFF commands and batch
+continuation for valid deadline failures versus ownership/panic stopping.
+Final build PASS 3.695 s; RAM 75048 bytes, flash 887753 bytes. Python 3.12.2,
+PlatformIO Core 6.1.13, espressif32 6.3.2, Arduino ESP32 2.0.9, Xtensa
+8.4.0+2021r2-patch5, esptool 4.5.1, host clang++ for portable policy tests.
+Existing TFT TOUCH_CS-not-defined warning in the full compile only; incremental
+final compile had no new warnings/errors. Initial preparation-script path error
+(TypeError joining strings) prevented installation of the new environment;
+first build returned UnknownEnvNamesError. Corrected before hardware, preserved
+initial-build-failure.log. No flash or trial occurred on that failed preparation.
+
+Commands from experiments/esp32-dma-v4c:
+```sh
+export PATH=/Library/Frameworks/Python.framework/Versions/3.12/bin:$PATH
+python3 -m unittest discover -s scripts -p 'test_*.py'
+sh scripts/build.sh ttgo_tdisplay_dmd_replica_discard_compare
+python3 scripts/compare_discard.py --output diagnostics/discard_compare_20261125/dry-run --elf diagnostics/discard_compare_20261125/firmware.elf
+python3 -u scripts/compare_discard.py --live --upload --output diagnostics/discard_compare_20261125/live --elf diagnostics/discard_compare_20261125/firmware.elf
+```
+Dry run queried OFF and made no switching/serial/reset/upload action. Live
+verified CP2104 10C4:EA60 serial 02073BE4, free serial aliases and OFF before
+normal scripts/upload.py --environment ttgo_tdisplay_dmd_replica_discard_compare
+--port /dev/cu.usbserial-02073BE4 --confirm-upload. Upload succeeded in 56.721 s
+with flash verification and normal upload reset; logging-before-RTS reset
+performed separately for each attempted trial, DTR inactive, 115200 baud.
+TTGO remains Mac-USB powered. Expected J603 level shifters, common ground and
+27->32 jumper inferred unchanged, not physically re-inspected. No machine
+diagnostic-pattern or Freezy receiver setting changes.
+
+Tested SHA-256 values (all source/config/helper hashes in sha256.json):
+- `src/main.cpp`: `455519b4f1fd17e2b005cb7c8c68b7a3b10bf77aefe552f039b656a9102bdfc9`
+- `src/continuous_loop.h`: `4aa1754073ad3a23935f8e0c78f90dc1dc89253eff87e560f8d7fab2355b0ab6`
+- `src/discard_policy.h`: `eb11d328d8bbc6f180fc4e27b5285067d281529751af8aa44913569582fb847a`
+- `src/discard_runtime.h`: `b4540c014ed33356f5c4409dedfa07b4b749703ab358ad17896e9b574da88a84`
+- `src/dmd_ws_sender.h`: `4debe208e15fa0fbf573aa6066326a041416ad4e40363890f56ac6c4c3394b99`
+- `src/descriptor_trace.h`: `2fab2606ba5aba38231e0b78fe839ea5e4c952cb37c375678117bf9acb9dbbdc`
+- `platformio.ini`: `6e45e93117e2d8dba8fa15ca2409fcdb135d3c530baa48cd16f6056163ee1193`
+- `scripts/power_compare.py`: `e2d4de5b4fbb00e7821b749ef2101b9aad14e82e4a895609946ddcdfeb346b4c`
+- `scripts/compare_discard.py`: `a6aaf047b638cb1999a7bd4e1936d4126f111bd923bc4d2c7b5aa4a4cfd4917a`
+- `diagnostics/discard_compare_20261125/firmware.elf`: `7e7eb6e0089995866c24c1740c8476c6932ba6f8e681008f30a6748ee86ab520`
+- `diagnostics/discard_compare_20261125/firmware.bin`: `e33509a1f1a1c952d546111fda64ce182615614ce3abc0211942c1633c8695fa`
+
+### Actual trials: batch ended on startup panic
+
+| Assigned trial | Startup/readiness | Actual path | Outcome | Candidate/tx | Callback us | Observation us | Reopen/worst us | Accepted/gray | Errors counter | Natural validation faults |
+| --- | --- | --- | --- | --- | ---: | ---: | --- | --- | ---: | ---: |
+| CONTROL1 | PASS | normal, no discard | 30-s observation complete | 1/1 | 75.541667 | 96.945833 | 97.270833/97.270833 | 3767/1255 | 0 | 0 |
+| DISCARD_FIRST1 | FAILED before readiness | no trigger, no ON test command | INCOMPLETE startup interrupt watchdog | none | N/A | N/A | N/A | 0/0 | 0 (not a passing test) | none recorded |
+
+CONTROL2/DISCARD_FIRST2/CONTROL3/DISCARD_FIRST3 were not started. No retry or
+extra power cycling followed the startup panic. Exactly one valid power-on
+trial and one incomplete startup attempt, not six completed comparisons.
+
+### CONTROL1 evidence
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/discard_compare_20261125/live/CONTROL1_20261125_151136_238372+0000.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/discard_compare_20261125/live/CONTROL1_20261125_151136_238372+0000.json`
+
+Raw SHA-256: `1e6e6dad7d505c81beeea8c49c302a35e96918725a577b2eb43a5c63124d6ebc`
+
+port_closed=True, serial_error=None,
+outcome=OBSERVED, panic=False.
+Confirmed OFF interval 30.184468 s.
+
+```text
+DISCARD_COMPARE variant=CONTROL command=C
+WS STATUS wifi=1 ready=1 attempts=1 connections=1 reconnects=0 sent=0 offlineDrops=0 queueDrops=0 staleDrops=0 sendDrops=0 dimensionErrors=0 startErrors=0
+CONT EVENT kind=SIGNAL_RETURN us=29731834 episode=0 epoch=0 a=1 b=128 c=0 d=1
+CONT EVENT kind=ALIGNED us=29741067 episode=0 epoch=0 a=6745 b=2054 c=1 d=64
+CONT FIRST_HANDOVER transaction=1 candidate=1 outcome=PASS reason="handover passed" cyclesPerUs=240 deadlineStartCycle=2843081134 handoverEntryCycle=2843103397 callbackEntryCycle=2843099264 generationSampleCycle=2843104401 finalPreReopenCycle=2843104465 callbackSeen=1 preReopenReached=1 reopened=1 rowObserved=1 dotObserved=128 csHighDotObserved=0 bitsObserved=4096 spiResult=0
+DISCARD SUMMARY fields: {"variant": "CONTROL", "disposition": "CONTROL", "deliberate": "0", "reclaimed": "0", "discardedCandidates": "0", "discardedBytes": "0"}
+Last periodic status: {"us": "60602125", "state": "ACTIVE", "frames": "3767", "gray": "1255", "emitted": "1255", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "1", "attempts": "1", "maxReopen": "97", "maxAlignment": "64", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "2", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+### DISCARD_FIRST1 evidence
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/discard_compare_20261125/live/DISCARD_FIRST1_20261125_151238_357731+0000.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/discard_compare_20261125/live/DISCARD_FIRST1_20261125_151238_357731+0000.json`
+
+Raw SHA-256: `4925f4af6d20c7517b112a34c60ba26861738d76e90b4bd095701ae3c30ab353`
+
+port_closed=True, serial_error=None,
+outcome=INCOMPLETE, panic=True.
+
+```text
+DISCARD_COMPARE variant=DISCARD_FIRST command=D
+Last periodic status: {"us": "13392152", "state": "WAITING", "frames": "0", "gray": "0", "emitted": "0", "crcLost": "0", "Errors": "0", "Losses": "0", "Recoveries": "0", "FilteredRD": "0", "attempts": "0", "maxReopen": "0", "maxAlignment": "0", "binaryDrops": "0", "rendererDrops": "0", "staleBinary": "0", "eventLost": "0", "partial": "0", "partialDiscarded": "0", "LCDn": "0", "LCDcrc": "00000000"}
+```
+
+CONTROL1 completed descriptor 3FFCB2FC generation
+1 and handed over to 3FFCB328
+generation 2. Armed-to-alignment snapshot age
+[28997079.283333, 28997080.808333] us (~28.997080 s). Definition remains matched
+setup callback to post-contOpen ALIGNED snapshot, not physical electrical idle.
+Queue-return-to-alignment age 28997075 us.
+First descriptor queue call 88 us, next descriptor queue call 8 us; successful
+completion retrieval happened after handover. Detailed queue/retrieval boundaries,
+calling cores, descriptor ages and reopen fields in CONTROL1 .descriptors.json.
+Callback/observation/reopen measured relative to Core-1 deadline start, modulo
+cycle arithmetic at 240 cycles/us; no cross-core cycle subtraction. Observation
+was 96.945833 us; reopen 97.270833 us, margin 2.729167 us. First candidate
+passed naturally with no validation fault/discard. Final counts are last periodic
+samples rather than atomic final counts.
+
+DISCARD_FIRST1 selected its assigned variant successfully, but during OFF
+startup at ~1.02 s reported:
+```text
+Guru Meditation Error: Core  1 panic'ed (Interrupt wdt timeout on CPU1).
+Core  1 was running in ISR context:
+PC: 0x40081534
+Backtrace: 0x40081531:0x3ffbf59c |<-CORRUPTED
+```
+No ready WS STATUS, SIGNAL_RETURN, ALIGNED, experiment trigger, reclaim or
+accepted refresh was recorded in that attempt. No trial Power ON command was
+sent; raw/event verification confirms this. Its zero counters are not evidence
+of a clean run. The raw file includes complete emitted register dumps, the
+explicitly corrupted Core-1 backtrace, valid-looking Core-0 backtrace, automatic
+reboot and subsequent startup because serial remained open for the bounded
+15-s drain. Do not confuse the post-reboot WAITING/status with readiness of the
+original selected boot: no variant command was resent and no second test ran.
+
+### Panic decoding and reset evidence
+
+Matching ELF SHA-256
+7e7eb6e0089995866c24c1740c8476c6932ba6f8e681008f30a6748ee86ab520
+matches dump prefix `ELF file SHA256: 7e7eb6e008999586`.
+Raw-matched decode is DISCARD_FIRST1_20261125_151238_357731+0000.decode.txt:
+- Core-1 PC 0x40081534 -> gpio_intr_service, gpio.c:445.
+- Core-1 backtrace PC 0x40081531 -> gpio_ll_clear_intr_status_high,
+  gpio_ll.h:269, inlined in gpio_intr_service, gpio.c:443.
+- Core-0 PC 0x40166b9e and backtrace 0x40166b9b -> esp_pm_impl_waiti /
+  cpu_ll_waiti; 0x400e3db5 -> esp_vApplicationIdleHook; 0x4008d150 -> prvIdleTask.
+- Supplemental EPC1 0x400e5247 -> uart_hal_write_txfifo, uart_hal_iram.c:35;
+  A0 0x40084d4c -> _xt_lowint1, xtensa_vectors.S:1114. These register mappings
+  do not reconstruct a valid Core-1 call chain.
+
+Automatic restart emitted rst:0xc (SW_CPU_RESET), followed by firmware
+resetReason=5, which the installed esp_system.h enum defines as
+ESP_RST_INT_WDT. Initial explicit-reset boot was rst:0x1 / resetReason=1.
+The retained trace resolves the sampled location in GPIO interrupt service
+but the corrupted Core-1 stack prevents a reliable deeper caller chain. It
+does not prove which signal/interrupt activity starved progress or establish
+a cause in Wi-Fi, the selected treatment, UART or the discard implementation.
+The deliberate-discard code had not been reached. A startup GPIO interrupt
+problem merits investigation before resuming, without treating symbol
+resolution as electrical waveform evidence.
+
+### Conclusion and final relay
+
+Comparison is INCOMPLETE: CONTROL has one valid completed trial; DISCARD_FIRST
+has no valid power-on trial and no executed deliberate-discard transition.
+There is no evidence here to conclude the controlled transition improved or
+worsened capture. CONTROL1 also shows a ~29-s armed descriptor can pass in
+this image; long armed duration alone is not a demonstrated deterministic
+failure condition. Timing differs from prior images, so do not pool outcomes
+as matched controls. The contemplated discard still changes descriptor identity,
+CS/clock/interrupt history and recovery state as well as armed duration; it
+would not isolate descriptor-age causality even if subsequent comparison passes.
+
+Initial relay OFF. On batch stop, cleanup explicitly issued Power OFF and two
+fresh queries confirmed OFF, independent of initial-state restoration. A later
+bounded independent Power query also returned {"POWER":"OFF"}. All serial
+ports/aliases free at final lsof check, no monitor left open. Actual final relay
+OFF. TTGO remains USB-powered with the new diagnostic image. No additional
+trial, reset, flash, firmware change or power cycle was performed after the
+panic. No branch/commit/push/merge/PR or GitHub change. Prior images verified
+against original hashes; original logs/evidence retained.
+
+All local evidence under diagnostics/discard_compare_20261125/: before/tested
+source snapshots, prior/new ELF/bin, hashes, build/tests/dry run/upload/console,
+trial .txt/.json/.events.jsonl/.descriptors.json, results.json/results.csv,
+panic decode, supplemental decode and final relay query. Raw files remain ignored.
+
+
+### Startup GPIO attempt interrupted by power cut
+
+User confirmed a power cut during preparation/upload. Initial upload log stops
+at 44 percent with no verified success; no completed startup trial exists.
+Recovery process inventory found no remaining runner/uploader. Explicit OFF
+command and fresh readbacks verified final relay OFF. Preserve all interrupted
+output directories. Treat any future run as a new batch with fresh OFF hold,
+USB/port verification and full verified diagnostic upload before observations.
+Prior successful firmware/source and historical evidence remain separate.
+
+
+## 2026-11-25 — clean restart of OFF-only startup GPIO diagnostic
+
+Power-cut-interrupted attempts retained separately. User authorized clean restart.
+43 host tests and normal startup_gpio build passed; same diagnostic source/image
+as prepared before interruption. Full upload completed successfully before trials.
+Image extends descriptor_trace, not discard_compare; deliberate discard inactive.
+No watchdog/interrupt trigger/filter/pull/deadline/buffer/priority mitigation.
+ISR disassembly retained: added inline counter and first-eight read-only MMIO
+snapshots, no added calls; existing notify/yield retained. Ordinary GPIO status
+reads do not clear bits; W1TC/W1TS registers never written by instrumentation.
+Core-1 snapshots before/after GPIO/SPI setup and interrupt attachment; deferred
+Core-0 reporting. Actual driver disassembly and prior panic decode retained in
+diagnostics/startup_gpio_20261125/. Prior PC resolves GPIO service/high status
+clear; corrupted Core-1 backtrace does not identify source pin.
+
+Command: PATH-selected Python 3.12.2 / PlatformIO 6.1.13;
+`python3 -u scripts/startup_gpio.py --live --upload --output diagnostics/startup_gpio_restart_20261125/live --elf diagnostics/startup_gpio_20261125/firmware.elf`.
+Environment ttgo_tdisplay_dmd_replica_startup_gpio, espressif32 6.3.2, Arduino
+ESP32 2.0.9. Original build RAM 76648, flash 887709 bytes. Matching ELF/bin,
+source/configuration hashes and source snapshot retained in startup_gpio_20261125.
+Fresh CP2104 10C4:EA60 serial 02073BE4 verification, free port, explicit OFF
+write/readback, >=30-s OFF hold even before upload. Each log opened before
+one explicit RTS/EN reset, DTR/GPIO0 inactive. Fish Tales never commanded ON.
+
+### Startup trial 1: NO_PANIC_OBSERVED
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/startup_gpio_restart_20261125/live/startup1_20261125_184128.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/startup_gpio_restart_20261125/live/startup1_20261125_184128.json`
+
+SHA-256 `6508609b682f9b70cbab5364f7d2adac2c8b7e4d3f15f41bc0d8d91e786ee99c`. Confirmed OFF before reset 89.477 s.
+30-second window; port_closed=True, serial_error=None.
+Maximum reported RCLK entries 0.
+
+```text
+CONTINUOUS REPLICA enabled: no refresh limit; mode=MOVING core=1 CPU=240 MHz resetReason=1
+GPIO_STAGE stage=POST_ATTACH core=1 commonUs=1106213 cycle=263364637 rows=0 enabled=0002000000 status0=00000000 status1=00000000 app0=00000000 app1=00000000 pro0=00000000 pro1=00000000 input0=08EDCAA9 input1=00000001
+GPIO_CONFIG stage=POST_ATTACH pin=13 raw=00000000 type=0 enable=0
+GPIO_CONFIG stage=POST_ATTACH pin=25 raw=00002080 type=1 enable=1
+GPIO_CONFIG stage=POST_ATTACH pin=26 raw=00000000 type=0 enable=0
+GPIO_CONFIG stage=POST_ATTACH pin=27 raw=00000000 type=0 enable=0
+GPIO_CONFIG stage=POST_ATTACH pin=32 raw=00000000 type=0 enable=0
+GPIO_CONFIG stage=POST_ATTACH pin=33 raw=00000000 type=0 enable=0
+```
+### Startup trial 2: NO_PANIC_OBSERVED
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/startup_gpio_restart_20261125/live/startup2_20261125_184159.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/startup_gpio_restart_20261125/live/startup2_20261125_184159.json`
+
+SHA-256 `a04d68518a990a53e8a5bab3ac7e0652b3b5627336104fb5245be5abc49d5a88`. Confirmed OFF before reset 119.972 s.
+30-second window; port_closed=True, serial_error=None.
+Maximum reported RCLK entries 0.
+
+```text
+CONTINUOUS REPLICA enabled: no refresh limit; mode=MOVING core=1 CPU=240 MHz resetReason=1
+GPIO_STAGE stage=POST_ATTACH core=1 commonUs=1106347 cycle=263396506 rows=0 enabled=0002000000 status0=00000000 status1=00000000 app0=00000000 app1=00000000 pro0=00000000 pro1=00000000 input0=08EDCAA9 input1=00000001
+GPIO_CONFIG stage=POST_ATTACH pin=13 raw=00000000 type=0 enable=0
+GPIO_CONFIG stage=POST_ATTACH pin=25 raw=00002080 type=1 enable=1
+GPIO_CONFIG stage=POST_ATTACH pin=26 raw=00000000 type=0 enable=0
+GPIO_CONFIG stage=POST_ATTACH pin=27 raw=00000000 type=0 enable=0
+GPIO_CONFIG stage=POST_ATTACH pin=32 raw=00000000 type=0 enable=0
+GPIO_CONFIG stage=POST_ATTACH pin=33 raw=00000000 type=0 enable=0
+```
+### Startup trial 3: NO_PANIC_OBSERVED
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/startup_gpio_restart_20261125/live/startup3_20261125_184229.txt`
+
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/startup_gpio_restart_20261125/live/startup3_20261125_184229.json`
+
+SHA-256 `faafaca82b6b0fde81c8afc62c4180c3a0087ecb8cfdc7c7a948f67800ffdc24`. Confirmed OFF before reset 150.467 s.
+30-second window; port_closed=True, serial_error=None.
+Maximum reported RCLK entries 0.
+
+```text
+CONTINUOUS REPLICA enabled: no refresh limit; mode=MOVING core=1 CPU=240 MHz resetReason=1
+GPIO_STAGE stage=POST_ATTACH core=1 commonUs=1106343 cycle=263395368 rows=0 enabled=0002000000 status0=00000000 status1=00000000 app0=00000000 app1=00000000 pro0=00000000 pro1=00000000 input0=08EDCAA9 input1=00000001
+GPIO_CONFIG stage=POST_ATTACH pin=13 raw=00000000 type=0 enable=0
+GPIO_CONFIG stage=POST_ATTACH pin=25 raw=00002080 type=1 enable=1
+GPIO_CONFIG stage=POST_ATTACH pin=26 raw=00000000 type=0 enable=0
+GPIO_CONFIG stage=POST_ATTACH pin=27 raw=00000000 type=0 enable=0
+GPIO_CONFIG stage=POST_ATTACH pin=32 raw=00000000 type=0 enable=0
+GPIO_CONFIG stage=POST_ATTACH pin=33 raw=00000000 type=0 enable=0
+```
+
+All three: no panic, no RCLK user-handler entry, no pending status in sampled
+GPIO records. Only GPIO25 enabled, raw config 0x2080: rising type=1, APP/Core1
+enable=1; GPIO13/26/27/32/33 disabled. Enabled mask 0x02000000. Thus no observed
+interrupt storm during these settled-OFF windows. This does not establish the
+prior watchdog cause or prove a fix. Status snapshots can miss brief pending
+events; if SDK service never reaches onRow or UART/task reporting stalls, the
+user counter/log cannot fully characterize that activity. DRAM samples do not
+survive reset unless printed. Instrumentation and extra UART output shift startup
+timing; overhead is not calibrated. No SDK handler was modified.
+
+Wi-Fi associated (wifi=1), but WebSocket never became ready: ready=0, connections=0,
+with connection attempts recorded. No networking-ready prerequisite was used
+to suppress startup panic classification. These runs therefore do not establish
+behaviour with the prior connected-idle state. No new panic required decoding.
+Initial/final relay OFF; cleanup sent explicit OFF with independent queries;
+additional query returned OFF. Port released. No Git branch/commit/push/PR changes.
+
+Smallest next reviewable experiment: verify the existing receiver is available,
+then repeat the same OFF-only image and timing with TTGO-confirmed connected-idle
+network state, retaining a panic regardless of readiness. Do not change GPIO
+configuration or add filtering. This separates a known unfulfilled condition
+before proposing hardware/interrupt mitigations. A later separate comparison of
+short versus settled OFF intervals may be useful, but requires new power-cycle
+authorization and is not performed here.
+
+
+## 2026-11-25 — OFF-only startup GPIO repeat with receiver running
+
+User confirmed receiving PC/dmdext WebSocket receiver running and explicitly
+authorized three new 30-second OFF-only startup trials. Existing startup GPIO
+image reused, no build/flash/firmware changes. Verified src/main.cpp, startup_gpio.h,
+platformio.ini and startup_gpio.py match preserved startup diagnostic hashes.
+Command: Python 3.12.2 `scripts/startup_gpio.py --live --output
+diagnostics/startup_gpio_receiver_on_20261125 --elf
+diagnostics/startup_gpio_20261125/firmware.elf`.
+Fresh explicit Power OFF/readback, >=30-s confirmed OFF hold, USB CP2104
+10C4:EA60 serial 02073BE4 verification/free port per trial, raw logging before
+one explicit RTS/EN reset each; GPIO0 inactive. No Power ON issued.
+
+Trial 1: NO_PANIC_OBSERVED; 30 seconds; confirmed OFF before reset
+30.234 s; TTGO wifi=1 ready=1; zero RCLK entries,
+zero pending status in all periodic snapshots; port_closed=True.
+Raw `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/startup_gpio_receiver_on_20261125/startup1_20261125_185248.txt`
+Sidecar `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/startup_gpio_receiver_on_20261125/startup1_20261125_185248.json`
+SHA-256 `4003e8651646898d93a49ed28e8569b548f664549cd7aca905ee56029769da73`.
+
+Trial 2: NO_PANIC_OBSERVED; 30 seconds; confirmed OFF before reset
+60.629 s; TTGO wifi=1 ready=1; zero RCLK entries,
+zero pending status in all periodic snapshots; port_closed=True.
+Raw `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/startup_gpio_receiver_on_20261125/startup2_20261125_185318.txt`
+Sidecar `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/startup_gpio_receiver_on_20261125/startup2_20261125_185318.json`
+SHA-256 `f5f794937650eb8abc88354ef0314625e04264c335fff3d14bd320b362908b6d`.
+
+Trial 3: NO_PANIC_OBSERVED; 30 seconds; confirmed OFF before reset
+90.981 s; TTGO wifi=1 ready=1; zero RCLK entries,
+zero pending status in all periodic snapshots; port_closed=True.
+Raw `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/startup_gpio_receiver_on_20261125/startup3_20261125_185349.txt`
+Sidecar `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/startup_gpio_receiver_on_20261125/startup3_20261125_185349.json`
+SHA-256 `0cb008c0074a95d551cadeef77d12b16181f57f2feafecc463ff26c752b6a7ea`.
+
+All three POST_ATTACH snapshots show only GPIO25 enabled for rising-edge
+interrupts on APP/Core1 (raw 0x2080, type=1, enable=1); relevant GPIO13/26/27/32/33
+disabled. No panic/unexpected reboot; no new panic decode required. WebSocket
+ready in all three boots, image sends remain disabled. Thus the missing receiver
+condition from the earlier batch is resolved, but the prior watchdog did not
+reproduce even with connected-idle networking during settled-OFF startup.
+This does not prove the fault fixed or exclude transient interrupts outside
+sampled status windows. Counter only covers the user RCLK handler, not SDK
+service paths that never dispatch it. Instrumentation/UART overhead remains
+uncalibrated; source waveforms are not measured.
+
+Initial/final relay OFF; cleanup explicitly set OFF with fresh readbacks. All
+ports released. Existing evidence retained, no Git mutations/publication.
+Smallest next separately authorized comparison: hold this same image/network
+state constant and compare long-settled OFF with startup shortly after a
+verified ON-to-OFF transition, capturing the turn-off transient and fresh boot.
+This needs new machine-power-cycle authorization; not performed here. It would
+test a condition absent from both quiet OFF-only batches before GPIO mitigation.
+
+
+## 2026-11-25 — ON-to-OFF transition comparison: stopped before first test reset
+
+User authorized six alternating SETTLED/RECENT trials, same startup GPIO image,
+60-s ON exposure and >=30-s versus ~1-s OFF-to-reset delays, final OFF.
+Custom saved runner attaches without an explicit reset, continuously captures
+serial, requires TTGO WS ready before ON, and preserves preparation activity.
+Opening a port may pulse control lines; initial captured resetReason=1 is not
+an intentionally commanded test reset. No firmware changes/upload.
+
+SETTLED1 reached WebSocket readiness, ON confirmed 2026-11-25T18:57:17.279719+00:00, then OFF
+confirmed 2026-11-25T18:58:17.502861+00:00 after the 60-s exposure. A watchdog occurred during
+the OFF settling wait, BEFORE any explicit test reset. Thus this is a power-off
+transition/preparation failure, not a completed settled-startup trial or a
+settled-versus-recent comparison. No explicit test reset was issued. First panic
+stopped the batch; the fixed 15-s drain captured several automatic watchdog
+reboots without host reselection/reset. Remaining five trials not started.
+
+Raw: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/off_transition_20261125/SETTLED1_20261125_185710.txt`
+Sidecar: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/off_transition_20261125/SETTLED1_20261125_185710.json`
+SHA-256 `f297cd27b277b14c4f49e1d2c237cafb0467eb0730012322f04d1b58303940fe`. Port closed=True.
+Decode: `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/off_transition_20261125/SETTLED1_20261125_185710.decode.txt`.
+Matching preserved ELF SHA-256
+37860c90cfcfa539982366496f8c1ef27358748c319ac0b99b6cc7d76386c30c;
+all four printed ELF hashes match its prefix. Initial panic PCs resolve to
+_xt_lowint1; EPC1 resolves uart_hal_write_txfifo. Subsequent automatic-reboot
+panics also sample gpio_intr_service/high-status clearing. Core-0 PCs resolve
+to idle/esp_pm_impl_waiti. Corrupted backtraces cannot establish a complete
+Core-1 caller chain or electrical source. Reset reason 5 after automatic reboots
+confirms interrupt watchdog. Counter values after a reboot belong to that new
+boot and must not be compared directly with pre-power-off counts.
+
+Observation strengthens association with recent ON-to-OFF transition: panic
+reproduced without an explicit ESP32 reset after OFF, unlike quiet settled-OFF
+batches. It does not identify the source pin, prove interrupt storm, or establish
+that reset timing alone is causal. No mitigation implemented. Next reviewable
+step is analyse pre-OFF versus first-panic GPIO records and correlate source
+waveforms around turn-off, before further power cycles or changing interrupts.
+
+Initial OFF, cleanup explicitly commanded and verified OFF. No additional
+power cycle, trial, upload or explicit reset after first panic. Raw relay/serial
+events, runner, console and matching diagnostic ELF remain local. No GitHub
+changes.
+
+
+### Read-only analysis of first power-off panic
+
+Analysed raw SETTLED1_20261125_185710.txt and its host serial/relay event
+sidecars, restricted to BEFORE the first Guru Meditation; later reboot counters
+were excluded. No port opened, reset or power command in this analysis.
+
+Last five handler-rate samples: 3906.2, 3906.4, 3906.6, 3907.0, 3906.7 entries/s,
+consistent with the active 128x32 stream row rate, not an observed rate surge.
+Last GPIO_RATE at ESP commonUs=66636217: rows=235637, deltaRows=4102 over
+1050004 us, all raw/app pending status zero. Instantaneous levels: SDATA13=1,
+RCLK25=1, RD26=0, CS_OUT27=0, CS_IN32=0, DCLK33=1. These are an active-stream
+snapshot and do not establish sustained OFF levels or electrical pulse shape.
+Only GPIO25 had been enabled for rising-edge Core-1 GPIO interrupts in the
+initial POST_ATTACH snapshot; configuration was not resampled at power-off.
+
+Core-1 events: WAITING_OUTAGE us=66646962; SIGNAL_LOSS us=66646969;
+DISCARDED_DMA us=66647062, bits=410 (partial transaction), probe=0, generation=7361.
+Thus the existing signal-loss path ran, reclaimed a partial DMA transaction,
+and then the interrupt watchdog occurred. No further GPIO_RATE before panic:
+there is no measured post-loss handler rate, so an interrupt storm remains
+unproven rather than excluded. The first eight ISR snapshots were consumed
+near initial signal return and do not sample the power-off transition.
+
+Mac times: Power OFF command started 18:58:17.350337 GMT, fresh OFF query
+completed ~18:58:17.502861; first panic line RECEIVED 18:58:18.274760, ~0.924 s
+after command start and ~0.772 s after verified readback. These are host receipt
+intervals including UART buffering/transport; not ESP exception-entry timing.
+No explicit test reset occurred. Last CONT before loss ACTIVE frames=7348,
+gray=2449, Errors/Losses/Recoveries=0; final emitted GRAY n=2453 includes
+candidates7357..7359. Status/GRAY are asynchronous, not an atomic final counter.
+
+Consequence: the evidence locates the failure AFTER detected signal loss and
+partial-DMA reclaim, but lacks GPIO activity observations in the final gap.
+Smallest next proposed measurement is retain a bounded rolling ISR history
+(or arm a short post-loss sampling window) and capture read-only GPIO status/
+configuration immediately after signal loss/reclaim, with all normal checks/
+watchdog/interrupt enables unchanged. Deferred output must avoid adding UART
+work in the ISR; retained evidence across panic may require separately reviewed
+reset-retained storage. External RD/RCLK/DCLK/CS waveforms would be stronger
+electrical evidence. No mitigation or additional hardware test implemented.
+
+
+## 2026-11-25 — rolling signal-loss GPIO diagnostic prepared, no hardware run
+
+User requested the proposed missing-interval diagnostic. Preserved current
+source/config/scripts and prior ELF/bin under diagnostics/gpio_loss_window_20261125.
+New environment ttgo_tdisplay_dmd_replica_gpio_loss_window extends startup_gpio,
+not discard_compare. Added continuously rolling last-16 RCLK handler snapshots
+(cycle/status/input0/input1). At first silent signal loss, after existing CS HIGH
+write, freeze the pre-loss ring and capture the first 16 further handler entries.
+Read-only full GPIO snapshots also taken at signal loss and successful reclaim.
+Counter/configuration/recovery/watchdog/deadline settings unchanged. Core-0
+report defers until 16 post-loss entries or 100 ms have elapsed. No ISR printing,
+allocation, locks, GPIO configuration/status writes or added driver calls.
+
+43 existing host tests pass; build PASS 9.425 s, flash 888413 bytes. Matching
+ELF/bin and source/config hashes saved locally. Existing tests do not constitute
+a dedicated concurrency/overhead validation of the new ring; review/inspection
+was used for single-Core-1 ISR producer, Core-1 task freeze and acquire/release
+Core-0 deferred reader. Storage is DRAM only; unprinted evidence can be lost at
+panic/reset or UART starvation. This is not reset-retained crash storage and
+that limitation must remain explicit in any live result. Ring measures only
+onRow dispatch, not SDK service activity which never invokes onRow. Additional
+MMIO accesses every row alter timing; overhead uncalibrated.
+
+No upload, reset, port open or relay action performed. Proposed live scope for
+explicit approval: upload this image, one connected-idle 60-s machine-ON exposure,
+then OFF while logging continuously, no explicit ESP reset after OFF; observe
+up to 30 s or first panic plus bounded 15-s drain, finish verified OFF. Do not
+resume the six-trial comparison.
+
+
+### Rolling-loss-window hardware test — 2026-11-25
+
+User explicitly authorized upload and ONE connected-idle 60-s ON exposure,
+then OFF without ESP reset; stop first panic plus 15-s drain, finish OFF.
+Matching new image uploaded successfully via verified CP2104 helper; raw logging
+attached without an explicit reset and receiver readiness verified before ON.
+ON confirmed 2026-11-25T19:08:36.590002+00:00, OFF confirmed 2026-11-25T19:09:36.830295+00:00. No explicit reset after
+OFF. Watchdog reproduced; test stopped, fixed drain retained automatic reboots.
+
+Raw `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/gpio_loss_window_20261125/live/TRANSITION1_20261125_190829.txt`
+Sidecar `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/gpio_loss_window_20261125/live/TRANSITION1_20261125_190829.json`
+Decode `/Users/michaellewis/Documents/PlatformIO/Projects/Pinball-DMD-Capture-attract-sequence/experiments/esp32-dma-v4c/diagnostics/gpio_loss_window_20261125/live/TRANSITION1_20261125_190829.decode.txt`
+SHA-256 `3ebbb2a8c963178d8ede8d052f9b7d867ec8944efb09710c93a914b2e3a9e431`. Printed ELF hash matches preserved new ELF.
+Port closed=True; actual final relay OFF.
+
+New direct observations before FIRST panic: pre-loss ring has 16 handler
+entries spaced exactly 61434 Core-1 cycles (255.975 us at 240 MHz; ~3906.6/s).
+Post-loss first 16 entries spaced exactly 600 cycles (2.5 us; ~400000/s),
+~102.4x faster. All retained handler samples have GPIO.status=0x02000000
+(GPIO25), and input0 toggles GPIO25 in multiple samples. The full enabled
+mask at SIGNAL_LOSS and AFTER_RECLAIM remained 0x02000000; GPIO25 rising type1
+and Core1 enable1 unchanged. Read-only task snapshots at both points showed
+zero pending status, illustrating that sparse task reads missed the later burst.
+
+SIGNAL_LOSS snapshot commonUs=66647685; AFTER_RECLAIM=66647938. Loss-window
+anchor commonUs=66647673; first post-loss ISR cycle 3116293513 versus loss
+snapshot cycle3109081768: ~30.049 ms later, using same-core cycle subtraction.
+Retained ring spans only the first 37.5 us of the burst, not its entire duration.
+This is direct evidence of rapid RCLK user-handler dispatch, unlike previous
+zero/pending task snapshots. It supports an interrupt-storm hypothesis but
+does not prove physical pulse frequency: service/retriggering, input waveform
+noise and electrical power-down behaviour still require discrimination.
+The MMIO sampling overhead could itself limit spacing; do not interpret the
+2.5-us interval as calibrated electrical DCLK/RCLK edge timing.
+
+No mitigation, watchdog/deadline/filter/interrupt configuration change.
+DRAM window successfully printed before panic here; unprinted later activity
+remains unavailable. Reboot samples belong to new boots, not pre-panic window.
+Next separately reviewable test: correlate level-shifted GPIO25/RCLK and source
+power-down waveform with the burst; inspect whether input transitions or
+pending-service behaviour explains dispatch. Any filtering, masking, pull or
+handler-yield change remains a separate experiment. Prior firmware/evidence
+preserved, no six-trial comparison resumed, no GitHub changes.
+
+## 2026-11-27 — Fish Tales live WebSocket with corrected wiring (GMT)
+
+The user reported the corrected pins were in place. The firmware pin
+assignments remained RD=26, RCLK=25, DCLK=33, SDATA=13, and local CS
+jumper GPIO27 to GPIO32. The Mac confirmed HTTP 101 from the same Windows
+Freezy receiver at 192.0.2.1:8765/dmd before uploading. Built with
+`sh scripts/build.sh ttgo_tdisplay_dmd_replica_ws_phase_diag`, then uploaded
+with the same environment via `scripts/upload.py --port
+/dev/cu.usbserial-02073BE4 --confirm-upload` with verified CP2104 identity.
+Build and source/app hashes, upload and relay logs, runner scripts, raw
+capture and metadata are in `diagnostics/ws_correct_pins_20261127/`.
+The run used `PYTHONPATH=scripts python3 capture_phase.py trial1` with
+115200 baud and RTS reset. Readback verified initial OFF, ON at
+09:41:06.655571, and final OFF. Serial closed before final OFF, so the
+power-down interval was outside this capture.
+
+Raw `diagnostics/ws_correct_pins_20261127/trial1_094059_341249+0000.txt`,
+SHA-256 `891aaebe589beea37b0d84c71a75eb75892c6b77c3c8f331e06dc89362038cd3`.
+LCD off, Wi-Fi up with zero client attempts before power-on. First gray at
+6.796579 s; CONNECTING 18.354182 s, CONNECTED_IDLE 18.414951 s,
+STREAMING 30.920203 s. One recoverable row-31 dot mismatch during connection
+(137 vs 128), gray resumed at 18.428109 s. User confirmed live attract-mode
+frames on Windows. Final ACTIVE telemetry at 93.460239 s gives 62.540036 s
+after sends enabled. Latest counters: 10,581 refreshes, 3,526 grayscale
+records, 2,443 WebSocket sends (5-second report cadence), one capture
+error/recovery, zero signal losses, record losses, or reported send drops,
+and no terminal deadline failure. Phase maxima Wi-Fi only / connecting /
+connected idle / streaming: 20,583 / 23,262 / 19,376 / 22,774 cycles at
+240 MHz (85.763 / 96.925 / 80.733 / 94.892 µs). One successful timed window.
+
+## 2026-11-27 — Windows idle display startup check (GMT)
+
+Freezy returned HTTP 101 before verified CP2104 upload of
+`ttgo_tdisplay_dmd_replica_ws_idle_display` using the standard upload
+helper. Prior corrected J603 GPIO wiring was assumed. Build hashes,
+upload and relay evidence, raw captures and sidecars are in
+`diagnostics/ws_idle_display_20261127/`. Upload log `upload.lC3DG8`.
+
+At 11:01:08, attached at 115200 baud with no requested reset while the relay
+was ON. Raw `attach_110108_992990+0000.txt`, SHA-256
+`b636048c7aa85a8204cfc42cbb9187e81dfb3e5c7a155f46f229a2402b719577`.
+The capture includes a power-on boot banner; serial attachment may affect
+control lines. The TTGO reached 17 refreshes, five grayscale frames,
+one validation error/recovery, zero signal losses, one stale binary and
+79 µs maximum successful reopen. Transaction 18/candidate 19 stopped
+when the callback was not observed, at 24,014 cycles (100.058 µs at
+240 MHz). Final row/dot/bits 1/128/4096, SPI ESP_OK; no CS-high dot audit.
+Wi-Fi associated, zero WebSocket attempts or sends. No serial commands.
+
+User authorized relay OFF, RTS reset with Fish Tales off, then ON once
+ready. The capture helper used 115200 baud, same J603 setup and an explicit
+RTS reset with the relay verified OFF. Raw `restart_110146_846544+0000.txt`,
+SHA-256 `c09955f1aaa8a0a3dfcbc0f3425099b4eabf5c41785199bff54ff93bf3949d9b`.
+Fifteen Core-1 interrupt watchdog messages across boots. Continuous
+startup entered but did not reach marker 22 or Wi-Fi ready. Zero observed
+capture frames, no send commands or DMD output. Closed both captures
+cleanly. Did not issue ON during the controlled restart because startup
+never reached readiness. Final relay readback OFF. Animation and
+live-to-idle transition remain unverified with this image.
+
+### Restore and retest the successful streaming image — 2026-11-27 (GMT)
+
+Reconstructed the pre-animation source by reversing the animation patch in
+a private copy. All recorded baseline source/config hashes matched. The
+rebuild at the original project path reproduced the successful app SHA-256
+`9c264cfae04ba42eb892c4f7f6bde046c419489177ceccf387f865b7d5beaf16`,
+verified again after the upload. Current animation source/config restored
+byte-for-byte after the build and upload. Freezy answered HTTP 101 and the
+Tasmota relay read OFF before upload. Used the verified upload helper with
+`ttgo_tdisplay_dmd_replica_ws_phase_diag`, CP2104 serial 02073BE4,
+and initialized a 115200 baud capture with RTS reset. Saved commands,
+build, upload and relay evidence under `diagnostics/ws_restore_20261127/`.
+
+Raw `baseline_110947_029409+0000.txt`, SHA-256
+`5aa859c8156e8d27637569d04d64ced8b24b12c7595c6502a74086183cf3fb0d`.
+J603 wiring assumed the same corrected setup. Twelve Core-1 interrupt
+watchdog messages with Fish Tales off. Startup reached marker 20 but did
+not reach marker 22 or Wi-Fi ready. Zero observed refreshes or gray frames;
+no CRC, handover result or WebSocket send evidence. Power-on and the live
+window were blocked by boot readiness. Zero serial commands. Port closed
+and final relay verified OFF. The prior image remains flashed. The same
+off-state watchdog occurs on the byte-identical prior image and the
+animation image, so the animation is not required to reproduce it.
+
+### Rigol GPIO25 reset correlation — 2026-11-27 (GMT)
+
+User authorized testing with the probes left in place. The prior probe
+mapping identifies Rigol DS1054Z CH1 as level-shifted RCLK/GPIO25 and CH4
+as level-shifted DCLK/GPIO33. Relay verified OFF before and after. Used
+the existing LAN scope helper, verified CP2104, 115200 baud and explicit
+RTS reset, with the previously restored phase diagnostic image (recorded
+app SHA-256 9c264cfae04ba42eb892c4f7f6bde046c419489177ceccf387f865b7d5beaf16).
+No flash, wiring or machine-power changes. Raw waveforms, SCPI preambles,
+host timestamps, scripts, serial bytes and hashes are preserved under
+`diagnostics/gpio25_scope_reset_20261127/`.
+
+The `forced/` run verified WAIT then forced the Rigol's 6 s single shot
+at 0.5 s/div. Host RTS assertion/release were recorded roughly 0.2/0.3 s
+after the force command. EN was not probed, so alignment is approximate.
+The 6 s record has 3,000,000 samples per channel at 2 µs intervals. At
+1.5 V offline threshold, CH1 had 893,010 rising crossings and CH4 893,097.
+Crossings were present in every 0.5 s bin, including the pretrigger part.
+An independent completed off-state record under `retry/` had 630,859
+CH1 and 630,860 CH4 rising crossings. Those long records undersample the
+fast waveform and the counts are not physical edge-rate estimates.
+
+The subsequent 24 ms CH1 capture at 8 ns intervals had 816,043 rising
+crossings at each of 0.8, 1.5 and 2.5 V. Adjacent sampled crossings were
+24 or 32 ns apart, about 34 million observed crossings/s over the window.
+This is scope-observed activity, not the ESP interrupt rate. Probe
+grounding, pickup and common coupling remain possible. The high-resolution
+CH4 download timed out; the paired long records were saved. Failed arming
+attempts and the other serial-only reset attempt are included.
+
+The paired serial log reached continuous setup marker 20 and produced
+four Core-1 interrupt watchdog messages without marker 22, Wi-Fi ready,
+valid refreshes, grayscale CRC or WebSocket sends. Port closed. The
+off-state scope evidence supports electrical activity contributing to
+the watchdog. It does not locate the physical source or establish why
+the earlier successful boot differed.
+
+## 2026-12-08 — Development reconciliation
+
+Archived the unpublished diagnostic source, test helpers and journal changes
+on the reconciliation branch. Host tests and compile-only checks passed.
+The original Freezy, GPIO, timing and power evidence remains under the
+original worktree's diagnostics directory. See the
+[reconciliation report](../../../docs/DEVELOPMENT_RECONCILIATION_2026-12-08.md)
+for build configurations, evidence and remaining cabinet validation.

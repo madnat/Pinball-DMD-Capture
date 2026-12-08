@@ -16,3 +16,10 @@ See [automation review](docs/DEVELOPMENT_AUTOMATION_REVIEW.md),
 [baseline manifest](docs/EXPERIMENT_BASELINES.json), and each experiment's README.
 All hardware operations require separate authorization. CI builds each project
 independently and runs hardware-free automation tests.
+
+## December 2026 baseline
+
+- [Development reconciliation and validation](docs/DEVELOPMENT_RECONCILIATION_2026-12-08.md)
+- [Fish Tales Recogniser current state](docs/PINBALL_RECOGNISER_CURRENT_STATE.md)
+- [Experimental MQTT interface](docs/PINBALL_RECOGNISER_MQTT_INTERFACE_AS_IS.md)
+- [Pinball Connect interface readiness](docs/PINBALL_CONNECT_INTERFACE_READINESS.md)

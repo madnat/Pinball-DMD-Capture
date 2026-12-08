@@ -8,9 +8,9 @@ The existing serial pixel exporter remains in its own environment.
 Set local Wi-Fi configuration in the Git-ignored `src/dmd_ws_local.h`.
 
 ```cpp
-#define DMD_WS_WIFI_SSID "Loki"
+#define DMD_WS_WIFI_SSID "YOUR_WIFI_SSID"
 #define DMD_WS_WIFI_PASSWORD "replace with the Wi-Fi password"
-#define DMD_WS_URL "ws://192.168.0.125:8765/dmd"
+#define DMD_WS_URL "ws://192.0.2.1:8765/dmd"
 ```
 
 SSID and URL default to the values above. Set an explicitly empty password
@@ -67,3 +67,19 @@ The remaining bench comparisons are Wi-Fi associated with the sender and
 WebSocket disabled, and SPI queue timing before the setup callback to
 distinguish descriptor readiness, interrupt delivery and driver work.
 Keep the watchdog and existing handover limit enabled during those tests.
+
+## Windows idle animation
+
+`ttgo_tdisplay_dmd_replica_ws_idle_display` extends the LCD-off delayed
+WebSocket diagnostic. Use the same Freezy server and the usual serial
+`c` and `s` sequence. Once frame sends are enabled, the sender animates
+`FISH TALES OFF?` and `ESP32 ACTIVE` at four frames per second after
+500 ms without DMD row or dot clocks. This infers inactivity from the
+input signals. After clock activity returns, the next captured image
+replaces the animation. A terminal capture fault disables the animation.
+Live and animation send counters are reported separately.
+
+The client still starts through the delayed diagnostic sequence. If the
+ESP32 boots with Fish Tales off, the animation becomes available after the
+first successful connection and send enable. The built-in LCD stays off
+for this environment. The new animation is pending a hardware test.
