@@ -69,10 +69,10 @@ The branch excludes local Wi-Fi and MQTT headers, diagnostic recordings, firmwar
 
 ## Pinball Connect Revision 0.1
 
-The named archive and PC-001 through PC-005 were not found in the searched local Documents, Downloads, Desktop, iCloud Documents, attachment or temporary paths or in the fetched Git refs. No `docs/pinball-connect/` publication or replacement pack was created. When the original archive is supplied, validate its five documents, README and CHANGELOG and publish it in a separate commit.
+At the time of the original reconciliation, the local archive was unavailable. Subsequently, the original seven Revision 0.1 Markdown files were published directly from ChatGPT through [PR #5](https://github.com/madnat/Pinball-DMD-Capture/pull/5), with their Git blob hashes verified against the originals. All seven files (PC-001 through PC-005, README and CHANGELOG) are now present on `main` under [docs/pinball-connect/](pinball-connect/README.md). The archive recovery and publication action is closed; the specifications remain drafts for review.
 
 ## Next steps
 
 1. Review and approve which TTGO acquisition and recovery experiments to carry forward. Keep the D1 MQTT score recogniser and the TTGO Freezy stream independently reproducible.
 2. With separate hardware authorisation, collect matched pixels, serial diagnostics and MQTT for a full D1 run, cabinet shutdown, an outage/reconnect, and a multiple-bonus game. Preserve an unambiguous score comparison and validate observation loss.
-3. Recover the original Revision 0.1 pack, then agree the observation envelope, identity, boot and capture epochs, ordering and loss semantics against the [readiness assessment](PINBALL_CONNECT_INTERFACE_READINESS.md).
+3. Using the published [Revision 0.1 specifications](pinball-connect/README.md), agree the observation envelope, identity, boot and capture epochs, ordering and loss semantics against the [readiness assessment](PINBALL_CONNECT_INTERFACE_READINESS.md).
