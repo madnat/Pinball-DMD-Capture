@@ -1,0 +1,41 @@
+# TTGO live Fish Tales DMD mirror
+
+Separate application for the original ESP32 TTGO T-Display. Captures the existing wired Fish Tales DMD signals and sends 128×32 four-level grayscale frames to `ws://192.0.2.1:8765/dmd` over YOUR_WIFI_SSID. Use the user-verified **dmdext 2.5.1 SNAPSHOT r21** receiver. Version 2.5.0 crashed while rendering zero-sized frames; do not use it for this test.
+
+This is live hardware capture, not synthetic patterns or replay. Uses the existing continuous capture, filtered validation, genuine-fault recovery, three-refresh grayscale decoder and bounded WebSocket sender. The 100 µs deadline and watchdog remain enabled. LCD rendering is disabled. Grayscale phase remains unverified: three equal-weight binary refreshes form each four-level image; this is not a claim of exact original brightness reproduction.
+
+Wiring is unchanged: RD GPIO26, RCLK GPIO25, DCLK GPIO33, SDATA GPIO13, CS GPIO27 jumpered to GPIO32. Use the existing interface and wiring. No scope probe is required. Local Wi-Fi configuration is in ignored `src/dmd_ws_local.h`; firmware images contain it and must remain local.
+
+## Build and verify
+
+```sh
+python3 -m unittest discover -s scripts -p 'test_*.py'
+sh scripts/build.sh ttgo_dmd_mirror
+```
+
+## Upload and observe
+
+Upload replaces the synthetic-pattern app. After authorization, verify that the serial port is free and upload using the USB identity-checking helper:
+
+```sh
+python3 scripts/upload.py --environment ttgo_dmd_mirror --port /dev/cu.usbserial-02073BE4 --confirm-upload
+python3 scripts/capture_continuous.py --port /dev/cu.usbserial-02073BE4 --duration 90 --reset --stop-file /private/tmp/ttgo-mirror-stop
+```
+
+The stop-file path must not already exist. The capture helper saves raw serial bytes and a JSON sidecar, and closes the port. Expected evidence includes the mirror banner, CONTINUOUS REPLICA, WS readiness, SIGNAL_RETURN/ALIGNED, increasing accepted refresh and grayscale counters, and increasing WS sent counters. Socket writes alone do not establish correct PC rendering; verify the visible DMD separately. Preserve fatal/watchdog output if encountered.
+
+Known limitation: this capture lineage has reproduced an interrupt watchdog during machine-OFF/startup or signal loss, and occasional first-transaction deadline failures. Neither is fixed here. This app does not switch the relay. Keep the machine OFF by default, and coordinate any live run separately. No hardware run is implied by a successful host build.
+
+Source provenance, source hashes and build artifacts are kept under local `diagnostics/`. Original investigation source, evidence and the standalone pattern app are preserved.
+
+## Staged streaming test
+
+Current image connects WebSockets before machine power-on. Decoder output is suppressed until eight consecutive complete grayscale images in the same recovery epoch and WebSocket connection (approximately 200 ms). The eighth image may be sent; earlier settling images are discarded, not replayed. This is a startup gate, not a 200 ms playback buffer. Network connection/background activity remains active. WS STAGED startup and WS STAGE state=STREAMING identify the gate. Capture timing and validation remain unchanged.
+
+## Wi-Fi-off capture startup comparison
+
+Current image explicitly selects WIFI_OFF and logs `WS RADIO_OFF_START wifiMode=0`. Eight valid grayscale images in one capture epoch request networking; the Core-0 sender logs `WS RADIO_ENABLE` before starting Wi-Fi. The existing connection-specific eight-image settling gate still applies after WebSocket connection. Network initialization and association happen while capture is running. This changes network startup sequencing, not acquisition validation or the deadline. A single trial does not establish repeatability. The live_radio_late_test.py runner requires the OFF-mode boot marker instead of pre-power-on WebSocket readiness and records any failure.
+
+## Host-controlled isolation sequence
+
+Current image starts radio OFF and requires serial `w` after at least eight valid grayscale images to start Wi-Fi; `c` connects WebSockets only when associated; `s` permits image transmission only when WebSockets ready. Accepted/rejected commands are logged. `scripts/live_partition_stages.py` observes 60 seconds per stage (OFF, associated, connected idle, streaming), with readiness waits bounded to 30 seconds and initial signal/alignment to 45 seconds. Stops on first validation fault or fatal, saves raw evidence, drains serial and finishes relay OFF. This supersedes automatic radio enabling in the prior trial.

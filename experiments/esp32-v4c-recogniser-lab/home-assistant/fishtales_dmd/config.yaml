@@ -1,0 +1,26 @@
+name: Fish Tales DMD
+version: "0.1.0"
+slug: fishtales_dmd
+description: Decode Fish Tales DMD frames from MQTT and expose game state
+arch:
+  - amd64
+  - aarch64
+init: false
+map:
+  - addon_config:rw
+options:
+  broker_host: core-mosquitto
+  broker_port: 1883
+  broker_username: ""
+  broker_password: ""
+  frame_topic: pinball/dmd/frame/v1
+  discovery_prefix: homeassistant
+  state_timeout_seconds: 5
+schema:
+  broker_host: str
+  broker_port: port
+  broker_username: str
+  broker_password: password
+  frame_topic: str
+  discovery_prefix: str
+  state_timeout_seconds: int(1,3600)
