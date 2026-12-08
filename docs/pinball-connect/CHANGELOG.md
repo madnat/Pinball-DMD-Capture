@@ -4,6 +4,22 @@
 
 Initial draft for review. Consolidates product vision, functional requirements, technical architecture and non-functional requirements, logical information model and candidate interfaces, and roadmap/validation. Establishes eight-machine primary target, twenty-machine desirable target and forty-machine exploratory target. Existing experimental MQTT implementation is not normative. No implementation, repository or deployment changes are implied.
 
+## 0.1 — Recogniser interface supplement (2026-12-08)
+
+Added PC-006 as an evidence-based proposed device-to-core contract after reconciliation. Existing five specifications unchanged; PC-004 candidate device interface refined pending review. No firmware changes.
+
+## 0.2 — 2026-12-08 — Architecture revision
+
+User agreed game-independent cabinet capture with raw pixel/CRC/timing transport and central recognition; game profiles update without firmware flashing. Optional local receive-only RS-485 broadcast for distributed 2–3 m cabinet modules, independent of network/Core and full-frame even when network is optimised. Revised PC-001–006, added PC-007. Previous edge-recognition draft superseded in Git history; experimental Recogniser unchanged. Detailed wire/electrical choices and performance remain unvalidated.
+
+## 0.3 — 2026-12-08 — Reliability and timing
+
+Agreed reliability-first architecture: original gameplay independent, deadline-critical capture, fresh local full-frame RS-485 delivery, and near-real-time Core with sub-second normal interactions. Preserve timestamps and evidence; no transmission backpressure on acquisition or cross-path starvation. Establish full-frame baseline, evaluate physical versus grayscale, test MQTT batching before change suppression, benchmark QoS 0/1, and distinguish broker acknowledgement from Core receive. Added T1–T12 investigation programme and revised provisional latency targets (supersedes Core 100 ms publication target). Updated PC-001/003/005/006 to 0.3, PC-007 to 0.2, README and changelog; PC-002/004 unchanged at 0.2. All numeric engineering settings remain unvalidated; no firmware, hardware or tests executed.
+
+## 0.4 — 2026-12-08 — Minimal firmware and network transport
+
+Agreed lightweight game-independent cabinet firmware and explicit resource headroom. Separate acquisition from product integration; direct WebSocket preferred, MQTT comparison candidate, common binary records and one selected production network stack. No mandatory broker for direct transport. Added NET-01–10 controlled comparison and resource gates; RS-485 independent of either candidate. PC-001/003/005/006 at 0.4, PC-004/007 at 0.3, PC-002 unchanged 0.2, README updated. Architectural baseline approved; wire details, resource thresholds and final transport remain open. No firmware or hardware changes or tests.
+
 ## Next revision (planned)
 
-Review and resolve requirements, inspect experimental MQTT implementation, confirm first milestone and initial test fixtures, and record any changes before approving a development baseline.
+Review and resolve requirements, review PC-006/007 and their open decisions, confirm first milestone and initial test fixtures, and record any changes before approving a development baseline.

@@ -1,6 +1,6 @@
 # PC-004 — Information Model & Interface Specification
 
-**Revision:** 0.1 | **Date:** 2026-12-08 | **Status:** Logical model and candidate interface; not a frozen wire contract
+**Revision:** 0.3 | **Date:** 2026-12-08 | **Status:** Logical model and candidate interface; not a frozen wire contract
 
 ## 1. Model
 
@@ -57,15 +57,16 @@ A disconnected device is not proof of power-off. Detect power-off only from vali
 
 Examples: session.started/completed/interrupted; player.changed; score.observed; ball.started/ended; physical_ball.drained; extra_ball.awarded; feature.started/ended/awarded/completed. Feature IDs defined by profile (Fish Tales catalogue in PC-002). Count semantic occurrences, not displayed frames. Match mode starts and ends using occurrence IDs where available; derive durations only when both boundaries known. Use durable idempotency keys; duplicate transport delivery must not duplicate game events. Retain evidence references (hash, sequence, recording offset) without requiring raw frames permanently.
 
-## 5. Candidate MQTT contract
+## 5. Transport-independent acquisition and candidate MQTT mapping
 
-Separate raw device input from semantic product output. The existing experimental MQTT topics shall be reviewed but are not normative. Proposed namespace below, subject to design and validation. Broker permissions restrict publishers to their role/device; machine association happens in core. Use binary frames rather than base64 by default (encoding TBD).
+Separate generic raw device input from semantic product output. Game-specific recognition observations are internal to Core, not required from capture firmware. PC-006 defines transport-independent binary records and candidate WebSocket/MQTT mappings; direct WebSockets preferred pending qualification. The device-topic rows below apply only if MQTT is selected or used in tests; they are not required for WebSocket deployments. Core semantic MQTT topics are an independent optional integration.  PC-007 defines the optional local broadcast sharing pixel/CRC/time semantics. The existing experimental MQTT topics shall be reviewed but are not normative. Proposed namespace below, subject to design and validation. Broker permissions restrict publishers to their role/device; machine association happens in core. Use binary frames rather than base64 by default (encoding TBD).
 
 | Topic under `pinballconnect/v1/` | Producer | QoS / retention proposal |
 |---|---|---|
 | `device/<device_uid>/info` | Capture | 1 / retained |
 | `device/<device_uid>/availability` | Capture / broker will | 1 / retained |
-| `device/<device_uid>/frame` | Capture | 0 / non-retained; explicit gaps |
+| `device/<device_uid>/state` | Capture | 1 / retained; explicit acquisition and signal state |
+| `device/<device_uid>/frame` | Capture | Non-retained; QoS 0/1 benchmark pending PC-006; full or lossless change records |
 | `device/<device_uid>/diagnostics` | Capture | 0 or 1 / latest snapshot |
 | `machine/<machine_uid>/info` | Core | 1 / retained |
 | `machine/<machine_uid>/availability` | Core | 1 / retained |
@@ -77,7 +78,7 @@ Separate raw device input from semantic product output. The existing experimenta
 | `machine/<machine_uid>/diagnostics` | Core | 1 / retained |
 | `service/availability` | Core / broker will | 1 / retained |
 
-QoS 1 means at-least-once delivery, not exactly once. Persist semantic event and outbox in one transaction; retry publication with same event_uid. Consumers deduplicate. MQTT non-retained events are not a historical store; reconnecting clients can query history. Raw QoS selection requires empirical loss/latency tests and may change. Use per-device boot_uid and monotonic sequence, capture-relative timestamp, format, width/height, grayscale depth, hash algorithm/version, quality and payload length in frame envelope (exact binary layout TBD). Duplicate-frame optimisation must preserve sequence/timing and transitions; use periodic full frames or resynchronisation markers. State snapshots carry source timestamp, revision and freshness; retained stale data cannot be interpreted as live. Clear obsolete retained topics during removal.
+QoS 1 means at-least-once delivery, not exactly once. Persist semantic event and outbox in one transaction; retry publication with same event_uid. Consumers deduplicate. MQTT non-retained events are not a historical store; reconnecting clients can query history. Raw transport selection (including MQTT QoS where tested) requires empirical delivery, latency and resource tests. Core must consume identical validated logical records regardless of transport; direct connection handshake/status/ack semantics are in PC-006. The local RS-485 feed is independent and full-frame; network optimisation may omit only verified identical consecutive images while retaining timeline and continuity. Use per-device boot_uid and capture_uid, monotonic sequence, boot-relative capture timestamp, format, width/height, grayscale depth, hash algorithm/version, quality and payload length in frame envelope (exact binary layout TBD). Duplicate-frame optimisation must preserve sequence/timing and transitions; use periodic full frames or resynchronisation markers. State snapshots carry source timestamp, revision and freshness; retained stale data cannot be interpreted as live. Clear obsolete retained topics during removal.
 
 ### Illustrative semantic event
 
@@ -112,8 +113,10 @@ Future physical commands use a separate authenticated command namespace and expl
 
 ## 7. Decisions required before interface freeze
 
-UID allocation; association/onboarding; raw frame format and transport QoS; clock and sequence policy; event naming and feature occurrence semantics; schema evolution and retained topic lifecycle; home-event overlap policy; confidence and corrections; API authentication; HA discovery entity map; data retention/backup; profile validation and asset licensing.
+UID allocation; association/onboarding; raw frame format, packet encoding and transport QoS (PC-006); RS-485 physical and packet details (PC-007); clock and sequence policy; event naming and feature occurrence semantics; schema evolution and retained topic lifecycle; home-event overlap policy; confidence and corrections; API authentication; HA discovery entity map; data retention/backup; profile validation and asset licensing.
 
 ## Revision history
 
 0.1 — 2026-12-08 — Initial logical model and candidate interface.
+0.2 — 2026-12-08 — Raw acquisition separated from Core-internal recognition; shared local expansion data model.
+0.3 — 2026-12-08 — Transport-independent acquisition model; MQTT device mapping conditional, product integration separate.
