@@ -1,6 +1,6 @@
 # Pinball Connect — design baseline
 
-**Revision:** 0.1 | **Date:** 2026-12-08 | **Status:** Draft for review | **Product name:** Working title
+**Revision:** 0.2 | **Date:** 2026-12-08 | **Status:** Draft for review | **Product name:** Working title
 
 Pinball Connect brings traditional pinball machines into the smart home. This pack defines the initial product direction, not a claim of implemented functionality. Home Assistant is the first integration, not a dependency of the core service.
 
@@ -11,7 +11,8 @@ Pinball Connect brings traditional pinball machines into the smart home. This pa
 | PC-003 | [Technical Architecture & NFRs](PC-003_Technical_Architecture.md) | Components, hosting, quality attributes |
 | PC-004 | [Information Model & Interfaces](PC-004_Information_Model.md) | Entities, events, proposed contracts |
 | PC-005 | [Development Roadmap & Validation](PC-005_Development_Roadmap.md) | Delivery, tests, traceability |
-| PC-006 | [Recogniser Interface Contract](PC-006_Recogniser_Interface_Contract.md) | Proposed device-to-core MQTT contract |
+| PC-006 | [Capture Interface Contract](PC-006_Recogniser_Interface_Contract.md) | Generic raw-frame network contract (legacy filename retained) |
+| PC-007 | [Local Expansion Interface](PC-007_Local_Expansion_Interface.md) | Optional independent RS-485 full-frame broadcast |
 
 ## Reading conventions
 
@@ -23,6 +24,8 @@ Pinball Connect brings traditional pinball machines into the smart home. This pa
 
 ## Repository placement
 
-Suggested location: `docs/pinball-connect/` within `Pinball-DMD-Capture`. Markdown is the authoritative source. Keep existing acquisition experiments unchanged. Review as a documentation-only change before establishing revision 0.2. No code, firmware, live broker configuration or deployment changes are authorised by this pack.
+Suggested location: `docs/pinball-connect/` within `Pinball-DMD-Capture`. Markdown is the authoritative source. Keep existing acquisition experiments unchanged. Review as a documentation-only change before approving the revised development baseline. No code, firmware, live broker configuration or deployment changes are authorised by this pack.
 
-See [CHANGELOG](CHANGELOG.md). Product requirements use `FR-*`; quality requirements use `NFR-*`; validation cases use `V-*`; device interface requirements use `INT-*` and tests `IC-V*`. Preserve identifiers across revisions and record superseded requirements rather than silently reusing IDs.
+See [CHANGELOG](CHANGELOG.md). Product requirements use `FR-*`; quality requirements use `NFR-*`; validation cases use `V-*`; device interface requirements use `INT-*` and tests in PC-006 and `EXP-V*` in PC-007. Preserve identifiers across revisions and record superseded requirements rather than silently reusing IDs.
+
+Agreed revision 0.2 direction: capture at the machine, recognise in Core, optional independent full-frame RS-485 expansion. Wire and electrical parameters remain proposed.

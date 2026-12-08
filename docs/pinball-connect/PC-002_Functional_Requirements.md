@@ -1,8 +1,8 @@
 # PC-002 — Functional Requirements Specification
 
-**Revision:** 0.1 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.2 | **Date:** 2026-12-08 | **Status:** Draft for review
 
-Related: PC-001 vision; PC-003 quality requirements; PC-004 data contracts; PC-005 tests. The priorities below are proposed formalisation of agreed direction. Must describes the intended core product, not necessarily the first prototype.
+Related: PC-001 vision; PC-003 quality requirements; PC-004 data contracts; PC-005 tests; PC-006 capture interface; PC-007 local expansion. The priorities below are proposed formalisation of agreed direction. Must describes the intended core product, not necessarily the first prototype.
 
 ## 1. Actors and journeys
 
@@ -27,7 +27,7 @@ Owner installs a capture device and service, associates a physical machine with 
 | FR-EVT-001 | Must | Generate standardised uniquely identified game events with machine/session/player context, time, source and quality. |
 | FR-EVT-002 | Must | Count distinct supported achievements and multiball starts; deduplicate repeated frames and transport retries. |
 | FR-EVT-003 | Should | Track mode starts, completions, awards and durations where observable; expose an event timeline. |
-| FR-PRF-001 | Must | Load versioned machine-specific profiles without adding bespoke database columns for every achievement. |
+| FR-PRF-001 | Must | Load versioned machine-specific profiles in Core without cabinet firmware flashing or bespoke database columns for every achievement. |
 | FR-PRF-002 | Should | Provide discovery book with observed achievements, supported/unsupported distinction and optional tips. |
 | FR-HOM-001 | Should | Create and end named home events spanning selected machines, optional players and time window. |
 | FR-HOM-002 | Should | Display event highlights and aggregates, including clear treatment of sessions overlapping event boundaries. |
@@ -40,7 +40,10 @@ Owner installs a capture device and service, associates a physical machine with 
 | FR-INT-003 | Future | Add adapters for additional home automation ecosystems where feasible. |
 | FR-HIS-001 | Must | Persist structured game history locally; support backup/restore and explicit retention configuration. |
 | FR-HIS-002 | Should | Allow owner-controlled export and deletion of player/history data; make corrections auditable. |
-| FR-EXP-001 | Future | Publish game events usable by optional accessory controller; physical control remains locally bounded and isolated from original machine controls. |
+| FR-EXP-001 | Future | Publish Core events usable by optional accessory controllers; physical control remains locally bounded and isolated from original machine controls. |
+| FR-EXP-002 | Future | Provide independent receive-only local full-frame DMD broadcast with CRC and timing, usable without Wi-Fi, MQTT or Core; multiple modules may consume the same feed. |
+| FR-CAP-001 | Must | Ingest game-independent pixel data, CRC, frame sequence and timing; recognise game-specific content centrally without requiring firmware flashing for profile changes. |
+| FR-CAP-002 | Must | Preserve frame transitions, dwell and explicit continuity loss under generic network optimisation; never confuse omitted identical frames with missing frames. |
 
 ## 3. Fish Tales candidate feature catalogue
 
@@ -65,7 +68,7 @@ The following are owner-proposed targets, not verified DMD observability or exac
 
 ## 4. Initial release slicing
 
-First milestone: FR-MCH-001/002/003/005, FR-SES-001/002 for validated states, FR-PLY-001, FR-EVT-001 for selected events, FR-PRF-001, FR-UI-001, FR-INT-001, FR-HIS-001. Progressively add scores, ball tracking, achievements, multiplayer accuracy, home events, dashboards and history. An unsupported detection is not a failed game event; label it as unsupported. PC-005 defines the delivery sequence and test gates.
+First milestone: FR-CAP-001/002, FR-MCH-001/002/003/005, FR-SES-001/002 for validated states, FR-PLY-001, FR-EVT-001 for selected events, FR-PRF-001, FR-UI-001, FR-INT-001, FR-HIS-001. Progressively add scores, ball tracking, achievements, multiplayer accuracy, home events, dashboards and history. An unsupported detection is not a failed game event; label it as unsupported. PC-005 defines the delivery sequence and test gates.
 
 ## 5. Open decisions
 
@@ -74,3 +77,4 @@ Default identity policy for multi-player sessions; home-event boundary aggregati
 ## Revision history
 
 0.1 — 2026-12-08 — Initial draft.
+0.2 — 2026-12-08 — Central recognition and independent local expansion requirements.

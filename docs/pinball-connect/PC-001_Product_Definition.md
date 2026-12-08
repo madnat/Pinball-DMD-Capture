@@ -1,6 +1,6 @@
 # PC-001 — Product Definition & Vision
 
-**Revision:** 0.1 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.2 | **Date:** 2026-12-08 | **Status:** Draft for review
 
 ## 1. Vision
 
@@ -36,16 +36,18 @@ The product is not intended to compete head-to-head with Scorbit or recreate a c
 10. Expandable hardware and software; optional second cabinet processor.
 11. Community extensibility through game profiles and integrations.
 12. Affordable scalability: optimise for eight, design for twenty, explore forty.
+13. Capture at the machine, recognise and interpret in Pinball Connect. Cabinet capture firmware remains game-independent within supported display protocols; game profile changes do not require a firmware flash.
+14. Optional open local expansion: distribute full DMD data, CRC and timing to independent receive-only modules over a preferred RS-485 broadcast bus for 2–3 m cabinet runs. Network or server availability must not be needed for local expansion; acquisition integrity comes first.
 
 ## 5. Product boundaries
 
 | Component | Responsibility | Timing |
 |---|---|---|
-| Pinball DMD Capture | Read-only signal capture, reconstruction, hashes, timing and diagnostics | Existing parallel work |
+| Pinball Capture (working component name) | Read-only acquisition, reconstruction, CRC, timing, loss-aware generic transport; no game recognition | Existing acquisition work adapted after contract approval |
 | Pinball Connect Core | Recognition, sessions, history, events, API and standalone UI | Initial product |
 | Pinball Connect for Home Assistant | Discovery, entities, dashboards and automations | First integration |
 | Pinball Connect Profiles | Game-specific recognition and feature definitions | Initial Fish Tales; extend later |
-| Pinball Connect Expansion | Optional in-cabinet control and sensors | Future |
+| Pinball Connect Expansion | Optional independent local recognition and protected accessory control using the open RS-485 feed; may operate without Connect | Future; reserve architecture now |
 | Pinball Connect Colour | Optional colourised replication | Parallel investigation; not release gate |
 
 Other automation platforms (Apple Home, Google Home, SmartThings, Alexa, Homey, Hubitat, Node-RED) may integrate through suitable adapters or open interfaces. Native compatibility is not promised. Matter is an investigation, not the core protocol.
@@ -54,16 +56,17 @@ Out of scope: global rankings, commercial tournament management, mandatory cloud
 
 ## 6. First milestone and success
 
-A working Fish Tales experience using existing capture hardware, local game monitoring, a standalone view and Home Assistant integration. Demonstrate reliable machine/session state and selected meaningful events before expanding score extraction and achievements. Anonymous play must work without user intervention. Avoid firmware changes unless evidence shows they are needed.
+A working Fish Tales experience using existing capture hardware, local game monitoring, a standalone view and Home Assistant integration. Demonstrate reliable machine/session state and selected meaningful events before expanding score extraction and achievements. Anonymous play must work without user intervention. Develop Core and replay simulator first; then adapt capture firmware to the generic data contract with separate regression tests. Preserve the existing experimental Recogniser as a reference.
 
 Success means reliable operation, enjoyable home automations, clear uncertainty when recognition is incomplete, and affordable eight-machine operation demonstrated by testing. No specific hardware capacity or complete recognition coverage has yet been proven for Pinball Connect.
 
 ## 7. Open decisions
 
-Working product name and licensing; initial public release scope; profile contribution governance and artwork rights; exact supported host baseline. See PC-002 through PC-005. No monetisation strategy is required at this stage.
+Working product name and licensing; initial public release scope; profile contribution governance and artwork rights; exact supported host baseline. See PC-002 through PC-007. No monetisation strategy is required at this stage.
 
 ## Revision history
 
 | Rev | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-08 | Initial draft consolidating product discussions. |
+| 0.2 | 2026-12-08 | Agreed central recognition and independent wired expansion direction. |

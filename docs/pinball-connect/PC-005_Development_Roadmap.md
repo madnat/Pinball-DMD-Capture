@@ -1,29 +1,29 @@
 # PC-005 — Development Roadmap & Validation Strategy
 
-**Revision:** 0.1 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.2 | **Date:** 2026-12-08 | **Status:** Draft for review
 
 ## 1. Starting point and constraints
 
-Fish Tales is the first development target. Prior acquisition investigations established promising frame reconstruction and hashing, with timing sensitivity when network/display workloads compete with acquisition. Latest MQTT firmware and payloads have not been independently reviewed for this pack. Treat them as experimental; inventory topics, payloads, actual rates, ordering, loss, reconnect behaviour and firmware version before choosing an adapter or changes. Do not assume full-rate MQTT operation has been proven. Protect existing firmware and experimental branches.
+Fish Tales is the first development target. Prior acquisition investigations established promising frame reconstruction and hashing, with timing sensitivity when network/display workloads compete with acquisition. The latest D1 MQTT Recogniser was reviewed in the reconciliation reports and PC-006 rev 0.1. Preserve that experimental baseline and port its tested recognition logic/templates to Core. It is not the target wire interface. Do not assume full-rate MQTT operation has been proven. Protect existing firmware and experimental branches.
 
 ## 2. Delivery increments
 
 | Increment | Deliverable | Exit gate |
 |---|---|---|
-| D0 — Baseline | Review PC-001–005, inspect repository and experimental MQTT, record decisions | Agreed v0.2 scope; evidence and open questions logged |
-| D1 — Foundation | Container skeleton, broker adapter, machine registry, schema fixtures, SQLite migrations, replay simulator | Two independently identified simulated machines; standalone installation and repeatable tests |
-| D2 — First live milestone | Fish Tales state and health, session lifecycle, selected validated events, standalone dashboard and HA MQTT discovery | Real machine demonstration; comparison against capture-only baseline; gaps visible |
+| D0 — Baseline | Review PC-001–007, record central recognition and local expansion decisions, freeze network fixtures | Agreed v0.2 scope; evidence and open questions logged |
+| D1 — Foundation | Container skeleton, raw-frame broker adapter, machine registry, schema fixtures, SQLite migrations, raw-frame replay simulator and ported Fish Tales recognition | Two independently identified simulated machines; standalone installation and repeatable tests |
+| D2 — First live milestone | Fish Tales state and health, session lifecycle, selected validated events, standalone dashboard and HA MQTT discovery | After Core replay passes, adapt capture firmware in separate branch; real machine demonstration, comparison against capture-only baseline; gaps visible |
 | D3 — Game tracking | Anonymous multiplayer, scores, turns, extra balls, session recovery, historical views | Annotated replay and real game tests; no invented values |
 | D4 — Game intelligence | Versioned Fish Tales feature catalogue, recognition evidence, discovery book, timeline | Per-feature detection metrics; unsupported features labelled |
 | D5 — Home experience | Home events, collection and TV dashboards, optional player assignment, automation examples | Eight-machine load and home-event acceptance; no mandatory cloud |
 | D6 — Packaging and scale | ARM64/AMD64 images, HA app and Compose, upgrades, backup/restore, documentation | Supported host benchmark; installation and recovery acceptance; twenty-machine exploration |
-| D7 — Extensions | Other profiles/platform adapters, optional colourisation, safe accessory expansion | Separate scope, compatibility and safety gates; not core release blockers |
+| D7 — Extensions | Other profiles/platform adapters, optional colourisation, full-frame RS-485 local accessory expansion (PC-007) | Separate scope, compatibility and safety gates; not core release blockers |
 
 Scalability tests start at D1 and recur throughout; eight-machine capacity is required for a core product release, not necessarily the first live prototype. No dates or effort estimates are committed. Any changes to cabinet firmware require separate review and regression evidence.
 
 ## 3. Simulator and test data
 
-Build replay tooling from annotated recordings of actual Fish Tales gameplay, with original sequence, frame dwell, source format and expected events. Generate unique device/machine/boot IDs, independent time offsets and mixed game scenarios. Preserve source recordings and ground-truth labels with checksums; do not treat simulated duplicated streams as proof of real wireless capacity or recognition across different titles. Add synthetic inputs for malformed payloads, duplicate/out-of-order delivery, gaps, restarts, clock drift, simultaneous events, power-cycle and reconnect. Test 1, 2, 4, 8, 20 and optionally 40 streams. Exercise synchronized bursts and realistic randomized timings. Separate recognition correctness from ingestion throughput, dashboard fan-out and optional colourisation.
+Build replay tooling from annotated recordings of actual Fish Tales gameplay, with original sequence, frame dwell, source format and expected events. Generate unique device/machine/boot/capture IDs, independent time offsets and mixed game scenarios. Test full and change-only streams against identical pixel/timing ground truth, CRC collisions, missing transition and repeat-count records, resynchronisation and reconnect. Do not infer events from CRC alone. Preserve source recordings and ground-truth labels with checksums; do not treat simulated duplicated streams as proof of real wireless capacity or recognition across different titles. Add synthetic inputs for malformed payloads, duplicate/out-of-order delivery, gaps, restarts, clock drift, simultaneous events, power-cycle and reconnect. Test 1, 2, 4, 8, 20 and optionally 40 streams. Exercise synchronized bursts and realistic randomized timings. Separate recognition correctness from ingestion throughput, dashboard fan-out and optional colourisation.
 
 ## 4. Validation matrix
 
@@ -35,7 +35,7 @@ Build replay tooling from annotated recordings of actual Fish Tales gameplay, wi
 | V-004 | FR-PLY-001/002/003 | Anonymous and named multiplayer, player change and retrospective assignment; correct score attribution; unknown score retained |
 | V-005 | FR-BAL-001/002 | Normal turn, extra ball, ball save, multiball and bonus; no false turn completion; report timing error and unsupported physical drains |
 | V-006 | FR-EVT-001/002/003, NFR-REL-002 | Repeated animation, repeated legitimate achievement, duplicate delivery, missing frames; correct counts and event identity; zero cross-machine attribution errors |
-| V-007 | FR-PRF-001/002, NFR-EXT-001 | Load two valid profile definitions and reject invalid inputs; no core DB change for new feature; discovery distinguishes unknown/not observed |
+| V-007 | FR-PRF-001/002, NFR-EXT-001 | Load two valid profile definitions and reject invalid inputs; no capture firmware flash or core DB change for new feature; discovery distinguishes unknown/not observed |
 | V-008 | FR-HOM-001/002 | Multiple machines/sessions over home-event boundary; correct membership, highlights and aggregate policy |
 | V-009 | FR-UI-001/002, NFR-ARC-001 | Standalone installation without HA or WAN; live status, history and games-room display where implemented |
 | V-010 | FR-INT-001/002 | HA discovery, event automation, retained state freshness, reconnect, API authentication and pagination; no stale trigger replay |
@@ -47,8 +47,15 @@ Build replay tooling from annotated recordings of actual Fish Tales gameplay, wi
 | V-016 | NFR-ARC-002/003 | Fresh install and upgrade on supported ARM64/AMD64 hosts, volume migration and rollback/restore; history preserved |
 | V-017 | NFR-SEC-001/002 | Reject malformed/oversized messages, unauthorised publishers and API callers; secrets absent from logs; profile validation |
 | V-018 | FR-DMD-001/002 | Selected live grayscale streams; optional colour separately; throttle visual output before core recognition; compare acquisition baseline |
-| V-019 | FR-EXP-001, NFR-SAF-001 | Future bench-only accessory tests: loss of link, stale command, reset, limit and safe-off checks; no connection to factory actuators |
+| V-019 | FR-EXP-001, NFR-SAF-001 | Future PC-007 tests: 3 m (5 m stretch), eight listeners, full frames, electrical noise, combined network/bus workload, network-off acquisition, loss of link, reset, limit and safe-off checks; no connection to factory actuators |
 | V-020 | FR-INT-003 | Future adapter compatibility test per ecosystem; demonstrate only documented supported capabilities |
+
+## 4a. Additional validation
+
+| Test | Requirements | Acceptance |
+|---|---|---|
+| V-021 | FR-CAP-001/002, NFR-EXT-002 | Core recognises annotated raw replay; profile changed without firmware update; full vs optimised replay yields equivalent timeline/events when lossless; detect gaps explicitly. |
+| V-022 | FR-EXP-002, NFR-EXP-001/002 | PC-007 bench/cabinet qualification; local feed continues with broker absent and while network queue saturated, without added acquisition errors. |
 
 ## 5. Acceptance and measurement protocol
 
@@ -64,7 +71,7 @@ Maintain documentation in `docs/pinball-connect/`. Proposed future code location
 
 | ID | Risk / unresolved decision | Next action |
 |---|---|---|
-| R-01 | Current MQTT contract experimental | Read-only inventory and measured transport baseline |
+| R-01 | Current MQTT contract experimental | Inventory complete; freeze raw-frame contract and measure sustained transport |
 | R-02 | DMD cannot expose all game events | Annotate real games, classify observability, define optional sensors only where justified |
 | R-03 | Network work affects capture timing | A/B hardware regression; bounded nonblocking transport; consider expansion only if necessary |
 | R-04 | Recognition CPU cost or Wi-Fi limits at scale | Replay benchmarks and physical multi-device validation |
@@ -79,3 +86,4 @@ Maintain documentation in `docs/pinball-connect/`. Proposed future code location
 ## Revision history
 
 0.1 — 2026-12-08 — Initial roadmap, test strategy and risk register.
+0.2 — 2026-12-08 — Raw replay and Core-first development; expansion validation reserved.

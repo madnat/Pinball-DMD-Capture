@@ -1,6 +1,6 @@
 # PC-003 — Technical Architecture & Non-Functional Requirements
 
-**Revision:** 0.1 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.2 | **Date:** 2026-12-08 | **Status:** Draft for review
 
 ## 1. Architecture
 
@@ -9,13 +9,14 @@ Agreed direction: single capture device per cabinet initially; central container
 ```mermaid
 flowchart TD
   A[Original DMD controller] -->|Read-only signals| B[Cabinet capture device]
-  B -->|Frames, timing, health| C[MQTT broker]
+  B -->|Generic pixels, CRC, timing, health| C[MQTT broker]
   C --> D[Pinball Connect Core]
   D --> E[(Local persistent database)]
   D --> F[Standalone web UI / API]
   D -->|State and events| C
   C --> G[Home Assistant / other adapters]
-  C -. Future events .-> H[Optional cabinet expansion controller]
+  B -. Full frames over RS-485 .-> H[Optional independent cabinet modules]
+  C -. Optional future events .-> H
   H -. Local protected drivers .-> I[Accessory lights / motors / animations]
 ```
 
@@ -26,12 +27,16 @@ flowchart TD
 | Acquisition | Level-shifted read-only signals; frame reconstruction, hash, sequence, timing and quality | No network/UI processing may jeopardise capture |
 | Transport | Bounded asynchronous publication, versioned topics, boot ID and sequence | Never block time-critical acquisition; report gaps |
 | Ingestion | Validate payload, route by machine, track connectivity and ordering | Reject malformed messages; isolate machines |
-| Recognition | Duplicate detection, known hashes/animation sequences, state-aware template OCR | Preserve short events and durations; recognise uncertainty |
+| Recognition (Core) | Frame cache, known hashes/animation sequences, state-aware template OCR and game profiles | Preserve short events and durations; recognise uncertainty; profile updates never require capture firmware flashing |
 | Session engine | Per-machine lifecycle and player/ball state | Ordered state transitions; explicit interrupted sessions |
 | Persistence | Event history and derived summaries | Transactional idempotent writes; durable volume |
 | Integration | MQTT states/events, HA discovery, API, optional webhooks | No HA-specific assumptions in core |
 | Presentation | Standalone browser UI, optional live DMD | Rate-limit independently of recognition |
-| Expansion (future) | Local accessory effects and optional sensors | Safe autonomous operation; no factory control interference |
+| Expansion (future) | Receive-only RS-485 broadcast from capture, independent local recognition and accessory effects | Full frames; no Wi-Fi/Core dependency; safe autonomous operation; no factory control interference |
+
+## 2a. Independent output paths
+
+Capture produces a validated immutable frame record shared by two bounded, independent output paths: network (generic lossless change optimisation where validated) and optional local RS-485 (full frames at source cadence). Neither output can block acquisition or the other path. No requirement to transmit all physical bitplanes if a validated reconstructed format preserves necessary evidence; evaluate both formats before choosing. Do not suppress alternating bitplanes as though they were identical visible images. Acquisition must start and recover without broker connectivity. Reserve UART/pins, transceiver and connector in the next hardware review; no PCB change authorised here. See PC-006 and PC-007.
 
 ## 3. Deployment and proposed stack
 
@@ -81,10 +86,15 @@ Participants are not independent DMD streams. Four is a planning assumption, not
 | NFR-OBS-001 | Must | Expose per-machine input rate, gaps, queue depth, recognition failures, latency, service health and version. |
 | NFR-EXT-001 | Must | Versioned public semantic contracts and machine profiles; no schema changes for each new title. |
 
+| NFR-EXT-002 | Must | Game-independent capture contract; machine-specific recognition and profile updates run in Core without firmware flashing. |
+| NFR-EXP-001 | Future | Receive-only RS-485 broadcast for distributed 2–3 m cabinet runs; validate 5 m and eight modules as proposed engineering targets. |
+| NFR-EXP-002 | Future | Local feed independent of network and Core; bounded buffers, explicit loss, no additional acquisition errors under validated conditions. |
+
 ## 7. Open technical decisions
 
-Transport and buffering capabilities of current firmware; clock synchronisation; exact message encoding and QoS; recognition coverage and CPU profiling; database migration/backup procedure; HA discovery mapping; security and credential onboarding; optional Matter/adapters; future local expansion protocol. Existing acquisition has previously shown timing sensitivity when Wi-Fi/WebSockets were enabled; review latest evidence before assuming current firmware can sustain full-rate publishing.
+Network frame representation, rate and loss-aware compression; RS-485 transceiver, pin allocation, topology, power, protection and baud validation; transport and buffering capabilities of current firmware; clock synchronisation; exact message encoding and QoS; recognition coverage and CPU profiling; database migration/backup procedure; HA discovery mapping; security and credential onboarding; optional Matter/adapters; future local expansion protocol. Existing acquisition has previously shown timing sensitivity when Wi-Fi/WebSockets were enabled; review latest evidence before assuming current firmware can sustain full-rate publishing.
 
 ## Revision history
 
 0.1 — 2026-12-08 — Initial draft.
+0.2 — 2026-12-08 — Central recognition, independent output paths and optional RS-485 expansion.
