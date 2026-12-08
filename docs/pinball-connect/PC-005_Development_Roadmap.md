@@ -1,0 +1,81 @@
+# PC-005 — Development Roadmap & Validation Strategy
+
+**Revision:** 0.1 | **Date:** 2026-12-08 | **Status:** Draft for review
+
+## 1. Starting point and constraints
+
+Fish Tales is the first development target. Prior acquisition investigations established promising frame reconstruction and hashing, with timing sensitivity when network/display workloads compete with acquisition. Latest MQTT firmware and payloads have not been independently reviewed for this pack. Treat them as experimental; inventory topics, payloads, actual rates, ordering, loss, reconnect behaviour and firmware version before choosing an adapter or changes. Do not assume full-rate MQTT operation has been proven. Protect existing firmware and experimental branches.
+
+## 2. Delivery increments
+
+| Increment | Deliverable | Exit gate |
+|---|---|---|
+| D0 — Baseline | Review PC-001–005, inspect repository and experimental MQTT, record decisions | Agreed v0.2 scope; evidence and open questions logged |
+| D1 — Foundation | Container skeleton, broker adapter, machine registry, schema fixtures, SQLite migrations, replay simulator | Two independently identified simulated machines; standalone installation and repeatable tests |
+| D2 — First live milestone | Fish Tales state and health, session lifecycle, selected validated events, standalone dashboard and HA MQTT discovery | Real machine demonstration; comparison against capture-only baseline; gaps visible |
+| D3 — Game tracking | Anonymous multiplayer, scores, turns, extra balls, session recovery, historical views | Annotated replay and real game tests; no invented values |
+| D4 — Game intelligence | Versioned Fish Tales feature catalogue, recognition evidence, discovery book, timeline | Per-feature detection metrics; unsupported features labelled |
+| D5 — Home experience | Home events, collection and TV dashboards, optional player assignment, automation examples | Eight-machine load and home-event acceptance; no mandatory cloud |
+| D6 — Packaging and scale | ARM64/AMD64 images, HA app and Compose, upgrades, backup/restore, documentation | Supported host benchmark; installation and recovery acceptance; twenty-machine exploration |
+| D7 — Extensions | Other profiles/platform adapters, optional colourisation, safe accessory expansion | Separate scope, compatibility and safety gates; not core release blockers |
+
+Scalability tests start at D1 and recur throughout; eight-machine capacity is required for a core product release, not necessarily the first live prototype. No dates or effort estimates are committed. Any changes to cabinet firmware require separate review and regression evidence.
+
+## 3. Simulator and test data
+
+Build replay tooling from annotated recordings of actual Fish Tales gameplay, with original sequence, frame dwell, source format and expected events. Generate unique device/machine/boot IDs, independent time offsets and mixed game scenarios. Preserve source recordings and ground-truth labels with checksums; do not treat simulated duplicated streams as proof of real wireless capacity or recognition across different titles. Add synthetic inputs for malformed payloads, duplicate/out-of-order delivery, gaps, restarts, clock drift, simultaneous events, power-cycle and reconnect. Test 1, 2, 4, 8, 20 and optionally 40 streams. Exercise synchronized bursts and realistic randomized timings. Separate recognition correctness from ingestion throughput, dashboard fan-out and optional colourisation.
+
+## 4. Validation matrix
+
+| Test ID | Requirements | Scenario and pass condition |
+|---|---|---|
+| V-001 | FR-MCH-001/003/005 | Two same-title machines and device replacement; stable machine histories, correct association, diagnostics visible |
+| V-002 | FR-MCH-002/004, NFR-REL-003 | Attract/in-play/service, power-off and network disconnect; no false power-off, stale/unknown explicitly shown, reconnect isolated |
+| V-003 | FR-SES-001/002 | Annotated normal, abandoned and interrupted sessions; correct boundaries and status within measured tolerance |
+| V-004 | FR-PLY-001/002/003 | Anonymous and named multiplayer, player change and retrospective assignment; correct score attribution; unknown score retained |
+| V-005 | FR-BAL-001/002 | Normal turn, extra ball, ball save, multiball and bonus; no false turn completion; report timing error and unsupported physical drains |
+| V-006 | FR-EVT-001/002/003, NFR-REL-002 | Repeated animation, repeated legitimate achievement, duplicate delivery, missing frames; correct counts and event identity; zero cross-machine attribution errors |
+| V-007 | FR-PRF-001/002, NFR-EXT-001 | Load two valid profile definitions and reject invalid inputs; no core DB change for new feature; discovery distinguishes unknown/not observed |
+| V-008 | FR-HOM-001/002 | Multiple machines/sessions over home-event boundary; correct membership, highlights and aggregate policy |
+| V-009 | FR-UI-001/002, NFR-ARC-001 | Standalone installation without HA or WAN; live status, history and games-room display where implemented |
+| V-010 | FR-INT-001/002 | HA discovery, event automation, retained state freshness, reconnect, API authentication and pagination; no stale trigger replay |
+| V-011 | FR-HIS-001/002, NFR-DAT-001 | Restart, container replacement, backup/restore, export/deletion; verify record integrity and retention limits |
+| V-012 | NFR-PER-001/003/004/005, NFR-REL-004 | Eight streams, 32 participant records, representative HA load and up to ten viewers; 24-hour soak, no unexplained recognition input loss, stable memory, provisional CPU/latency targets in PC-003 |
+| V-013 | NFR-PER-002 | Twenty streams on suitable low-cost host, forty exploratory; record throughput, resource headroom and first saturation point, no claimed capacity before evidence |
+| V-014 | NFR-REL-001 | Capture-only versus feature-enabled hardware A/B; compare frame loss, timing, watchdogs and reconnect; no additional loss under agreed conditions |
+| V-015 | NFR-REL-002/003, NFR-OBS-001 | Broker/service restart, overloaded queues, single-machine failures; no duplicate durable events, visible gaps, bounded queues, unaffected other streams |
+| V-016 | NFR-ARC-002/003 | Fresh install and upgrade on supported ARM64/AMD64 hosts, volume migration and rollback/restore; history preserved |
+| V-017 | NFR-SEC-001/002 | Reject malformed/oversized messages, unauthorised publishers and API callers; secrets absent from logs; profile validation |
+| V-018 | FR-DMD-001/002 | Selected live grayscale streams; optional colour separately; throttle visual output before core recognition; compare acquisition baseline |
+| V-019 | FR-EXP-001, NFR-SAF-001 | Future bench-only accessory tests: loss of link, stale command, reset, limit and safe-off checks; no connection to factory actuators |
+| V-020 | FR-INT-003 | Future adapter compatibility test per ecosystem; demonstrate only documented supported capabilities |
+
+## 5. Acceptance and measurement protocol
+
+For each run record commit/image digest, firmware version, profile versions, host CPU/RAM/storage, broker settings, network conditions, stream count/rates, viewer count, HA workload, duration and raw logs. Measure frame sequence gaps, per-machine queue lag, CPU average/peak, memory peak/trend, database growth, event recognition precision/recall against annotation, false events, score accuracy, p50/p95/p99 latency and restart recovery. Establish feature-specific timing/accuracy thresholds from labelled data before calling a feature supported. Measure event recognition-to-publication separately from physical action-to-recognition. Proposed p95 publication <100 ms and UI state update within 1 s are targets, not observed results. CPU <70% average under standard load is provisional; record core saturation and HA responsiveness too.
+
+Use a wired host where practical; run eventual multi-device wireless tests to validate contention and capture impact. Simulated load alone cannot qualify Wi-Fi performance. Report unsupported observations, gaps and failures as such. A release report shall link each applicable requirement to test evidence or an explicit waiver and limitation. Future features need not pass before core release.
+
+## 6. Repository and implementation workflow
+
+Maintain documentation in `docs/pinball-connect/`. Proposed future code location `pinball-connect/` at repository root, subject to review of actual repository layout. Use a documentation-only branch/PR initially. Keep capture experiments intact. Codex should reference requirement and test IDs in implementation plans, tests and PR descriptions; prefer small reversible changes. CI should run unit, schema, replay, integration and container build tests, with hardware tests separately recorded. Never publish credentials, private recordings or unlicensed game assets. Review profile licences before distribution. Version schemas, profiles and database migrations separately from application release versions.
+
+## 7. Decision and risk register
+
+| ID | Risk / unresolved decision | Next action |
+|---|---|---|
+| R-01 | Current MQTT contract experimental | Read-only inventory and measured transport baseline |
+| R-02 | DMD cannot expose all game events | Annotate real games, classify observability, define optional sensors only where justified |
+| R-03 | Network work affects capture timing | A/B hardware regression; bounded nonblocking transport; consider expansion only if necessary |
+| R-04 | Recognition CPU cost or Wi-Fi limits at scale | Replay benchmarks and physical multi-device validation |
+| R-05 | Ambiguous scores, player and ball transitions | Context-aware recognition and explicit unknown/incomplete state |
+| R-06 | Power-off confused with connectivity loss | Validate signal/power evidence and independent states |
+| R-07 | Colourisation compatibility/licensing | Separate investigation; optional scope |
+| R-08 | Profile/artwork rights and community quality | Define licences, review and validation process |
+| R-09 | Data loss on service update or restart | Transactional persistence, backup/restore, migration tests |
+| R-10 | Unsafe future physical effects | Separate local safety architecture and hardware validation before enabling |
+| R-11 | Other platforms have limited event/device semantics | Adapter feasibility review; do not promise parity |
+
+## Revision history
+
+0.1 — 2026-12-08 — Initial roadmap, test strategy and risk register.

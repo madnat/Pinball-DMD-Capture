@@ -1,0 +1,69 @@
+# PC-001 — Product Definition & Vision
+
+**Revision:** 0.1 | **Date:** 2026-12-08 | **Status:** Draft for review
+
+## 1. Vision
+
+Pinball Connect brings traditional pinball machines into the modern smart home, helping enthusiasts discover more about their games, personalise their machines and create richer entertainment experiences for friends and family. It is local-first, non-invasive, expandable and independent of commercial competitive gaming platforms.
+
+## 2. Audience and positioning
+
+The primary user is a private pinball owner, often with a dedicated games room and one to eight machines. Larger collections of up to twenty simultaneous games are a scalability opportunity, not the typical installation. Guests should be able to play without registering, using a phone or interacting with a dashboard. Owners and community contributors may configure profiles and integrations; developers may build intelligent modifications.
+
+The product is not intended to compete head-to-head with Scorbit or recreate a commercial tournament ecosystem. Personal and household records, friendly local comparisons and party summaries serve enjoyment rather than monetisation. This positioning reflects the owner's stated intent, not an independent assessment of Scorbit's capabilities or business model.
+
+## 3. Experience pillars
+
+| Pillar | Example outcome |
+|---|---|
+| Connected games room | See which machines are on, available or in play; display live scores and DMD where supported. |
+| Home entertainment | Start a Pinball Night scene, celebrate achievements through lighting or announcements, and review an evening summary. |
+| Discovery | Explore game features through a personal achievement book, with reliable counts and optional tips. |
+| Ownership insights | Review game history, ball durations, personal records, usage and diagnostics. |
+| Intelligent modifications | Future local controllers for animations, lighting, motors and dedicated accessory solenoids. |
+
+## 4. Design principles (agreed direction)
+
+1. Enthusiast-first: enhance ownership and enjoyment.
+2. Entertainment rather than commercial competition.
+3. Smart home integration is central to the experience.
+4. Automation platform independence: Home Assistant first, not mandatory.
+5. Local-first: no mandatory cloud account, subscription or internet for normal operation.
+6. Container-first: reuse existing computing hardware; dedicated host optional.
+7. Open, versioned, documented interfaces.
+8. Non-invasive installation; preserve original machine operation.
+9. Acquisition integrity takes precedence over new features.
+10. Expandable hardware and software; optional second cabinet processor.
+11. Community extensibility through game profiles and integrations.
+12. Affordable scalability: optimise for eight, design for twenty, explore forty.
+
+## 5. Product boundaries
+
+| Component | Responsibility | Timing |
+|---|---|---|
+| Pinball DMD Capture | Read-only signal capture, reconstruction, hashes, timing and diagnostics | Existing parallel work |
+| Pinball Connect Core | Recognition, sessions, history, events, API and standalone UI | Initial product |
+| Pinball Connect for Home Assistant | Discovery, entities, dashboards and automations | First integration |
+| Pinball Connect Profiles | Game-specific recognition and feature definitions | Initial Fish Tales; extend later |
+| Pinball Connect Expansion | Optional in-cabinet control and sensors | Future |
+| Pinball Connect Colour | Optional colourised replication | Parallel investigation; not release gate |
+
+Other automation platforms (Apple Home, Google Home, SmartThings, Alexa, Homey, Hubitat, Node-RED) may integrate through suitable adapters or open interfaces. Native compatibility is not promised. Matter is an investigation, not the core protocol.
+
+Out of scope: global rankings, commercial tournament management, mandatory cloud infrastructure, competition-driven monetisation, controlling original factory coils or safety systems, guaranteed recognition of every playfield action from DMD alone.
+
+## 6. First milestone and success
+
+A working Fish Tales experience using existing capture hardware, local game monitoring, a standalone view and Home Assistant integration. Demonstrate reliable machine/session state and selected meaningful events before expanding score extraction and achievements. Anonymous play must work without user intervention. Avoid firmware changes unless evidence shows they are needed.
+
+Success means reliable operation, enjoyable home automations, clear uncertainty when recognition is incomplete, and affordable eight-machine operation demonstrated by testing. No specific hardware capacity or complete recognition coverage has yet been proven for Pinball Connect.
+
+## 7. Open decisions
+
+Working product name and licensing; initial public release scope; profile contribution governance and artwork rights; exact supported host baseline. See PC-002 through PC-005. No monetisation strategy is required at this stage.
+
+## Revision history
+
+| Rev | Date | Change |
+|---|---|---|
+| 0.1 | 2026-12-08 | Initial draft consolidating product discussions. |
