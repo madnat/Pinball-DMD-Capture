@@ -69,6 +69,10 @@ void stage(const char *message) {
 static inline __attribute__((always_inline)) uint32_t cycles() {
     uint32_t value; asm volatile("rsr.ccount %0" : "=a"(value)); return value;
 }
+#include "discard_runtime.h"
+#include "descriptor_trace.h"
+#include "startup_gpio.h"
+
 void IRAM_ATTR onSetup(spi_slave_transaction_t *t) {
     const uint32_t now=cycles();
     armed=t;armCallbackCycles=now;
@@ -77,6 +81,9 @@ void IRAM_ATTR onSetup(spi_slave_transaction_t *t) {
 }
 void IRAM_ATTR onRow() {
     lastRowCycles=cycles();
+#ifdef DMD_STARTUP_GPIO
+    startupRowProbe(lastRowCycles);
+#endif
     BaseType_t wake=pdFALSE;
     if (acquisitionTask) vTaskNotifyGiveFromISR(acquisitionTask, &wake);
     if (wake) portYIELD_FROM_ISR();
@@ -350,6 +357,8 @@ struct ReopenResult {
     bool callbackSeen,reopened;
 #ifdef DMD_CONTINUOUS
     uint32_t deadlineStartCycles;
+    // Existing beforeWrite sample, retained only after its deadline decision.
+    uint32_t finalPreReopenCycles;
 #endif
 };
 
@@ -394,12 +403,25 @@ ReopenError IRAM_ATTR fastReopen(uint32_t oldGeneration,int16_t expectedDots,
     }
     const uint32_t beforeWrite=cycles();
     r.reopenOffset=beforeWrite-epoch;
-    if(r.reopenOffset>=budgetCycles) return ReopenError::DEADLINE;
+    if(r.reopenOffset>=budgetCycles) {
+#ifdef DMD_CONTINUOUS
+        r.finalPreReopenCycles=beforeWrite;
+#endif
+        return ReopenError::DEADLINE;
+    }
     GPIO.out_w1tc=1u<<PIN_CS_OUT;
     const uint32_t afterWrite=cycles();
     r.reopened=true;r.reopenOffset=afterWrite-epoch;
     r.csHighCycles=afterWrite-closedCycles;
-    if(r.reopenOffset>=budgetCycles) return ReopenError::LATE_WRITE;
+    if(r.reopenOffset>=budgetCycles) {
+#ifdef DMD_CONTINUOUS
+        r.finalPreReopenCycles=beforeWrite;
+#endif
+        return ReopenError::LATE_WRITE;
+    }
+#ifdef DMD_CONTINUOUS
+    r.finalPreReopenCycles=beforeWrite;
+#endif
     return ReopenError::NONE;
 }
 
@@ -515,7 +537,7 @@ void worker(void *) {
         memset(b->data,0xa5,BUFFER_BYTES);
         memset(&b->trans,0,sizeof(b->trans));
         b->trans.length=BUFFER_BYTES*8;b->trans.rx_buffer=b->data;b->trans.user=b;
-        if(spi_slave_queue_trans(HOST,&b->trans,0)!=ESP_OK) workerError=2;
+        if(descriptorQueue(HOST,&b->trans,0)!=ESP_OK) workerError=2;
 #if defined(DMD_ATTRACT_SEQUENCE) && !defined(DMD_CONTINUOUS)
 #ifdef DMD_AUTO_RECOVERY
         publicationTimes[lastSequence-1]=micros();
@@ -544,6 +566,10 @@ void setup() {
 #endif
     delay(500);
     stage("01 setup entered; Serial ready; build V4c startup trace");
+#ifdef DMD_STARTUP_GPIO
+    startupGpioSnapshot("BEFORE_GPIO");
+    Serial.println("GPIO_DIAG enabled: read-only status/config; first8 RCLK entries; ISR count; task common clock esp_timer_us");
+#endif
     digitalWrite(PIN_CS_OUT,HIGH);pinMode(PIN_CS_OUT,OUTPUT);
     pinMode(PIN_CS_IN,INPUT_PULLUP);
     pinMode(PIN_RD,INPUT);pinMode(PIN_RCLK,INPUT);
@@ -575,6 +601,9 @@ void setup() {
         xPortGetCoreID(),getCpuFrequencyMhz());
 #endif
     Serial.println("RD=26 RCLK=25 DCLK=33 SDATA=13; jumper 27 -> 32 unchanged.");
+#ifdef DMD_STARTUP_GPIO
+    startupGpioSnapshot("AFTER_GPIO");
+#endif
     stage("02 GPIO setup and banner complete");
     if(xPortGetCoreID()!=1) fatal("Use standard Arduino loop/setup on core 1");
     cyclesPerUs=getCpuFrequencyMhz();
@@ -595,8 +624,15 @@ void setup() {
     spi_slave_interface_config_t slave={};
     slave.spics_io_num=PIN_CS_IN;slave.mode=1;slave.queue_size=BUFFER_COUNT;
     slave.post_setup_cb=onSetup;
+#ifdef DMD_DESCRIPTOR_TRACE
+    descriptorTraceIsrCore=xPortGetCoreID();
+    Serial.printf("DESC TRACE enabled: task-only bounded records; SPI ISR core=%d\n",descriptorTraceIsrCore);
+#endif
     stage("05 entering spi_slave_initialize");
     check(spi_slave_initialize(HOST,&bus,&slave,SPI_DMA_CH_AUTO),"SPI init");
+#ifdef DMD_STARTUP_GPIO
+    startupGpioSnapshot("AFTER_SPI");
+#endif
     stage("06 SPI init returned; configuring RCLK PCNT");
     configureCounter(ROW_PCNT,PIN_RCLK);
     stage("07 RCLK PCNT ready; configuring DCLK PCNT");
@@ -625,10 +661,13 @@ void setup() {
         Serial.printf("V4c BUFFER %u/8 allocated %u bytes; queue begin\n",
                       bufferIndex,unsigned(BUFFER_BYTES));
         Serial.flush();
-        check(spi_slave_queue_trans(HOST,&b.trans,pdMS_TO_TICKS(100)),"Initial queue");
+        check(descriptorQueue(HOST,&b.trans,pdMS_TO_TICKS(100)),"Initial queue");
         Serial.printf("V4c BUFFER %u/8 queue returned\n",bufferIndex);
         Serial.flush();++bufferIndex;
     }
+#ifdef DMD_DESCRIPTOR_TRACE
+    descriptorRecord("STARTUP_ARMED",armed,armGeneration,0,0,armCallbackCycles);
+#endif
     stage("11 all buffers queued; creating core-0 worker");
 #ifdef DMD_REPLICA
     constexpr unsigned workerPriority=3;

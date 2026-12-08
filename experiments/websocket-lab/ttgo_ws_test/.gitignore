@@ -1,0 +1,3 @@
+.pio/
+src/dmd_ws_local.h
+diagnostics/

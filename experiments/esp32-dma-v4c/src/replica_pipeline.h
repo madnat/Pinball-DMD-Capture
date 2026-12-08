@@ -1,12 +1,18 @@
 #pragma once
-#include <TFT_eSPI.h>
 #include <new>
 #include "grey_decoder.h"
+#ifndef DMD_LCD_RENDER
+#define DMD_LCD_RENDER 1
+#endif
+
+#if DMD_LCD_RENDER
+#include <TFT_eSPI.h>
 #if defined(USE_HSPI_PORT) || defined(USE_FSPI_PORT)
 #error "Replica TFT must use VSPI/SPI3, not capture SPI2"
 #endif
 static_assert(SPI_PORT==VSPI && VSPI==3 && HOST==SPI2_HOST,"SPI host isolation required");
 static TFT_eSPI replicaTft;
+#endif
 struct ReplicaBinary {uint8_t data[512];uint32_t sequence,candidate,epoch,endUs;};
 struct GreyRecord {uint32_t n,us,epoch,first,last,crc;uint16_t histogram[4];};
 struct GreyImage {GreyRecord record;uint8_t values[4096];};
@@ -16,30 +22,36 @@ struct GreyImage {GreyRecord record;uint8_t values[4096];};
 #ifdef DMD_WS_EXPORT
 #include "dmd_ws_sender.h"
 #endif
+#if DMD_LCD_RENDER
 struct ReplicaHold {
     uint32_t detectedUs,heldN,heldCRC,lastCompleteUs,firstNewN,drawStartUs,drawEndUs;
 };
+static QueueHandle_t replicaRenderQueue;
+static volatile uint32_t replicaLastDrawUs=0,replicaRendererBusy=0;
+static volatile uint32_t replicaStatusErrors=0,replicaStatusRecoveries=0,replicaStatusFiltered=0;
+static ReplicaHold replicaHolds[MAX_RECOVERIES];
+static uint16_t *replicaRgb=nullptr;
+#endif
 static ReplicaBinary replicaBinaryPool[12];
-static QueueHandle_t replicaFree,replicaInput,replicaCrcQueue,replicaRenderQueue;
+static QueueHandle_t replicaFree,replicaInput,replicaCrcQueue;
 static GreyDecoder *replicaDecoder=nullptr;
 static volatile uint32_t replicaEpoch=0,replicaErrors=0,replicaRecoveries=0,replicaInjected=0,replicaFilteredRD=0;
 static volatile uint32_t replicaBinaryDrops=0,replicaRenderDrops=0,replicaCrcLost=0,replicaCrcEmitted=0;
 static volatile uint32_t replicaOffered=0,replicaConsumed=0,replicaBuilt=0,replicaRendered=0,replicaLatestCRC=0;
-static volatile uint32_t replicaLastDrawUs=0,replicaLcdN=0,replicaLcdCRC=0,replicaRendererBusy=0,replicaDecoderBusy=0;
-static volatile uint32_t replicaStatusErrors=0,replicaStatusRecoveries=0,replicaStatusFiltered=0;
-static ReplicaHold replicaHolds[MAX_RECOVERIES];
+static volatile uint32_t replicaLcdN=0,replicaLcdCRC=0,replicaDecoderBusy=0;
 static uint8_t replicaLagHistory[6][512];
 static uint64_t replicaLagBits[4]={};
 static uint32_t replicaLagSamples[4]={},replicaAllShades=0,replicaStableRun=0,replicaMaxStableRun=0;
 static GreyRecord replicaLastRecord={};
-static uint16_t *replicaRgb=nullptr;
 
 #ifdef DMD_CONTINUOUS
 #include "continuous_state.h"
 #endif
 void replicaFault(unsigned index,uint32_t detected,bool injected) {
     ++replicaErrors;replicaInjected+=injected;
+#if DMD_LCD_RENDER
     if(index<MAX_RECOVERIES)replicaHolds[index].detectedUs=detected;
+#endif
     __atomic_add_fetch(&replicaEpoch,1,__ATOMIC_RELEASE);
 }
 void replicaOffer(const uint8_t *data,uint32_t sequence,uint32_t candidate,uint32_t epoch,uint32_t endUs) {
@@ -104,8 +116,11 @@ void replicaDecoderTask(void *) {
 #ifndef DMD_FREEZY_EXPORT
         if(xQueueSend(replicaCrcQueue,&record,0)!=pdTRUE)++replicaCrcLost;
 #endif
+#if DMD_LCD_RENDER
         if(uxQueueMessagesWaiting(replicaRenderQueue))++replicaRenderDrops;
-        xQueueOverwrite(replicaRenderQueue,&image);replicaDecoderBusy=0;
+        xQueueOverwrite(replicaRenderQueue,&image);
+#endif
+        replicaDecoderBusy=0;
     }
 }
 #ifndef DMD_FREEZY_EXPORT
@@ -119,6 +134,7 @@ void replicaSerialTask(void *) {
     }
 }
 #endif
+#if DMD_LCD_RENDER
 void replicaRendererTask(void *) {
     static GreyImage image;
     uint32_t lastStatus=0,lastEpoch=0;
@@ -163,11 +179,17 @@ void replicaRendererTask(void *) {
         }
     }
 }
+#endif
 void replicaInit() {
     void *decoderMemory=heap_caps_malloc(sizeof(GreyDecoder),MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
+#if DMD_LCD_RENDER
     replicaRgb=static_cast<uint16_t *>(heap_caps_malloc(8192,MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
     if(!decoderMemory || !replicaRgb)fatal("Replica bounded work-buffer allocation");
+#else
+    if(!decoderMemory)fatal("Replica bounded work-buffer allocation");
+#endif
     replicaDecoder=new(decoderMemory)GreyDecoder();
+#if DMD_LCD_RENDER
     pinMode(TFT_BL,OUTPUT);digitalWrite(TFT_BL,HIGH);
     replicaTft.init();replicaTft.setRotation(1);replicaTft.setSwapBytes(true);replicaTft.fillScreen(TFT_BLACK);
     replicaTft.setTextColor(TFT_WHITE,TFT_BLACK);replicaTft.setTextSize(1);replicaTft.setCursor(2,4);
@@ -182,32 +204,50 @@ void replicaInit() {
 #endif
     replicaTft.setCursor(2,17);replicaTft.print("3-refresh SUM; phase unverified");
     for(unsigned i=0;i<4;++i)replicaTft.fillRect(56+i*32,36,32,6,GREY_PALETTE[i]);
+#endif
     replicaFree=xQueueCreate(12,sizeof(ReplicaBinary *));replicaInput=xQueueCreate(12,sizeof(ReplicaBinary *));
-    replicaCrcQueue=xQueueCreate(64,sizeof(GreyRecord));replicaRenderQueue=xQueueCreate(1,sizeof(GreyImage));
-    if(!replicaFree || !replicaInput || !replicaCrcQueue || !replicaRenderQueue)fatal("Replica queue allocation");
+    replicaCrcQueue=xQueueCreate(64,sizeof(GreyRecord));
+#if DMD_LCD_RENDER
+    replicaRenderQueue=xQueueCreate(1,sizeof(GreyImage));
+    if(!replicaRenderQueue)fatal("Replica LCD queue allocation");
+#endif
+    if(!replicaFree || !replicaInput || !replicaCrcQueue)fatal("Replica queue allocation");
     for(auto &b:replicaBinaryPool) {ReplicaBinary *p=&b;xQueueSend(replicaFree,&p,0);}
 #ifdef DMD_CONTINUOUS
     contInit();
 #endif
-    if(xTaskCreatePinnedToCore(replicaDecoderTask,"gray-decode",6144,nullptr,2,nullptr,0)!=pdPASS ||
+    if(xTaskCreatePinnedToCore(replicaDecoderTask,"gray-decode",6144,nullptr,2,nullptr,0)!=pdPASS)
+        fatal("Replica task allocation");
 #ifndef DMD_FREEZY_EXPORT
-       xTaskCreatePinnedToCore(replicaSerialTask,"gray-serial",3072,nullptr,1,nullptr,0)!=pdPASS ||
+    if(xTaskCreatePinnedToCore(replicaSerialTask,"gray-serial",3072,nullptr,1,nullptr,0)!=pdPASS)
+        fatal("Replica task allocation");
 #endif
-       xTaskCreatePinnedToCore(replicaRendererTask,"gray-lcd",6144,nullptr,1,nullptr,0)!=pdPASS)fatal("Replica task allocation");
+#if DMD_LCD_RENDER
+    if(xTaskCreatePinnedToCore(replicaRendererTask,"gray-lcd",6144,nullptr,1,nullptr,0)!=pdPASS)
+        fatal("Replica task allocation");
+#endif
 #ifdef DMD_FREEZY_EXPORT
     freezyInit();
 #endif
-    Serial.printf("DMD REPLICA enabled: captureHost=%d SPI2; TFT SPI_PORT=%d VSPI/SPI3; ST7789 240x135 rotation=1; origin=56,51 scale=1,1; TFT_DMA=0\n",int(HOST),int(SPI_PORT));
+#if DMD_LCD_RENDER
+    Serial.printf("DMD REPLICA enabled: LCD=ON; captureHost=%d SPI2; TFT SPI_PORT=%d VSPI/SPI3; ST7789 240x135 rotation=1; origin=56,51 scale=1,1; TFT_DMA=0\n",int(HOST),int(SPI_PORT));
     Serial.println("GRAY CONFIG group=3 equal-refresh-sum intensity=0..3 row-major-MSB-first crc=CRC32_IEEE_4096_bytes phase=UNVERIFIED; queues binary=12 crc=64 lcd=1");
+#else
+    Serial.printf("DMD REPLICA enabled: LCD=OFF; captureHost=%d SPI2\n",int(HOST));
+    Serial.println("GRAY CONFIG group=3 equal-refresh-sum intensity=0..3 row-major-MSB-first crc=CRC32_IEEE_4096_bytes phase=UNVERIFIED; queues binary=12 crc=64 lcd=0");
+#endif
 }
 void replicaFinish() {
     const uint32_t start=millis();
     while(uint32_t(millis()-start)<3000) {
-        if(replicaConsumed==replicaOffered && !replicaDecoderBusy &&
+        if(replicaConsumed==replicaOffered && !replicaDecoderBusy
 #ifndef DMD_FREEZY_EXPORT
-           !uxQueueMessagesWaiting(replicaCrcQueue) && replicaCrcEmitted+replicaCrcLost==replicaBuilt &&
+           && !uxQueueMessagesWaiting(replicaCrcQueue) && replicaCrcEmitted+replicaCrcLost==replicaBuilt
 #endif
-           !uxQueueMessagesWaiting(replicaRenderQueue) && !replicaRendererBusy)break;
+#if DMD_LCD_RENDER
+           && !uxQueueMessagesWaiting(replicaRenderQueue) && !replicaRendererBusy
+#endif
+        )break;
         delay(1);
     }
 #ifdef DMD_FREEZY_EXPORT
@@ -225,6 +265,7 @@ void replicaReport() {
         (unsigned long)replicaErrors,(unsigned long)replicaRecoveries,(unsigned long)replicaFilteredRD,
         (unsigned long)replicaInjected,(unsigned long)replicaDecoder->partialDiscards,replicaDecoder->partial,
         (unsigned long)replicaAllShades,(unsigned long)replicaMaxStableRun);
+#if DMD_LCD_RENDER
     Serial.printf("LCD STATUS Errors=%lu Recoveries=%lu FilteredRD=%lu image=%lu imageCRC=%08lX latestCRC=%08lX\n",
         (unsigned long)replicaStatusErrors,(unsigned long)replicaStatusRecoveries,(unsigned long)replicaStatusFiltered,
         (unsigned long)replicaLcdN,(unsigned long)replicaLcdCRC,(unsigned long)replicaLatestCRC);
@@ -236,6 +277,7 @@ void replicaReport() {
             (unsigned long)(h.drawStartUs-h.lastCompleteUs),(unsigned long)(h.drawEndUs-h.lastCompleteUs),
             (unsigned long)(h.drawStartUs-h.detectedUs));
     }
+#endif
     const unsigned lags[4]={1,2,3,6};
     for(unsigned i=0;i<4;++i)Serial.printf("GRAY PERIOD lag=%u samples=%lu changedBits=%llu\n",lags[i],(unsigned long)replicaLagSamples[i],(unsigned long long)replicaLagBits[i]);
     Serial.printf("GRAY TAIL n=%lu first=%lu last=%lu epoch=%lu crc=%08lX values=",

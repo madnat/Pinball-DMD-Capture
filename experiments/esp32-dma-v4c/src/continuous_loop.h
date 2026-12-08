@@ -18,7 +18,7 @@ static bool contOpen(Counts &previous,spi_slave_transaction_t *&current,uint32_t
 static int contDiscard(spi_slave_transaction_t *discarded,uint32_t generation,bool probe) {
     GPIO.out_w1ts=1u<<PIN_CS_OUT;
     spi_slave_transaction_t *finished=nullptr;
-    esp_err_t result=spi_slave_get_trans_result(HOST,&finished,0);
+    esp_err_t result=descriptorResult(HOST,&finished,0);
     if(result!=ESP_OK && result!=ESP_ERR_TIMEOUT)return -1;
     if(result==ESP_ERR_TIMEOUT && probe) {
         // A zero-clock transaction may not finish on CS alone. After clocks return,
@@ -27,7 +27,7 @@ static int contDiscard(spi_slave_transaction_t *discarded,uint32_t generation,bo
         GPIO.out_w1tc=1u<<PIN_CS_OUT;
         while(fastDotCount()==before && uint32_t(micros()-start)<1000) {}
         GPIO.out_w1ts=1u<<PIN_CS_OUT;
-        result=spi_slave_get_trans_result(HOST,&finished,pdMS_TO_TICKS(2));
+        result=descriptorResult(HOST,&finished,pdMS_TO_TICKS(2));
         contEmit("DISCARD_PROBE",uint32_t(micros()-start));
     }
     if(result==ESP_ERR_TIMEOUT)return 0;
@@ -35,17 +35,49 @@ static int contDiscard(spi_slave_transaction_t *discarded,uint32_t generation,bo
     Buffer *b=contOwned(finished);
     if(!b || finished->user!=b)return -1;
     const uint32_t bits=finished->trans_len;
+#ifdef DMD_DISCARD_COMPARE
+    if(discardReclaimPending && !discard_compare::ownedCompletion(finished==discarded,b!=nullptr,finished->user==b,bits)) {
+        discardState.disposition="OWNERSHIP_COMPLETION_FAILED";return -1;
+    }
+#endif
+#ifdef DMD_DESCRIPTOR_TRACE
+    if(!descriptorTraceClosed)descriptorRecord("DISCARD_RESULT",finished,generation,0,0,bits,probe);
+#endif
     // A second unseen setup generation could contain clocked, unvalidated data.
     const uint32_t ready=micros();
     while(armGeneration==generation && uint32_t(micros()-ready)<2000)taskYIELD();
     if(armGeneration-generation!=1 || !armed || armed==discarded || !contOwned(armed))return -1;
+#ifdef DMD_DISCARD_COMPARE
+    if(discardReclaimPending) {
+        Buffer *nextOwned=contOwned(armed);
+        if(!discard_compare::nextSafe(generation,armGeneration,armed!=discarded,nextOwned!=nullptr,nextOwned && armed->user==nextOwned)) {
+            discardState.disposition="OWNERSHIP_NEXT_FAILED";return -1;
+        }
+        descriptorRecord("EXPERIMENT_OWNERSHIP_PASS",discarded,generation,1,0,bits,1,armCallbackCycles,0,0,armed,armGeneration);
+    }
+#endif
     memset(b->data,0xa5,BUFFER_BYTES);memset(&b->trans,0,sizeof(b->trans));
     b->trans.length=BUFFER_BYTES*8;b->trans.rx_buffer=b->data;b->trans.user=b;
-    if(spi_slave_queue_trans(HOST,&b->trans,0)!=ESP_OK)return -1;
+    if(descriptorQueue(HOST,&b->trans,0)!=ESP_OK)return -1;
+#ifdef DMD_DESCRIPTOR_TRACE
+    if(!descriptorTraceClosed)descriptorRecord("DISCARDED",discarded,generation,0,0,bits,probe,armCallbackCycles,0,0,armed,armGeneration);
+#endif
+#ifdef DMD_DISCARD_COMPARE
+    if(discardReclaimPending) {
+        discardReclaimPending=false;discardState.completed();
+        contEmit("EXPERIMENT_DISCARDED",1,bits,bits/8,armGeneration);
+    }
+#endif
+#ifdef DMD_GPIO_LOSS_WINDOW
+    if(__atomic_load_n(&lossArmed,__ATOMIC_ACQUIRE)==2)startupGpioSnapshot("AFTER_RECLAIM");
+#endif
     contEmit("DISCARDED_DMA",bits,probe,armGeneration);return 1;
 }
 static void contEnterWait(bool silent,const char *reason) {
     GPIO.out_w1ts=1u<<PIN_CS_OUT;
+#ifdef DMD_GPIO_LOSS_WINDOW
+    if(silent){lossWindowArm();startupGpioSnapshot("SIGNAL_LOSS");}
+#endif
     bool fresh=false,marked=false;
     portENTER_CRITICAL(&contMux);
     const uint32_t oldLosses=contSession.losses;
@@ -85,7 +117,14 @@ void loop() {
     stage("20 continuous replica entered; no refresh limit");
     const UBaseType_t saved=uxTaskPriorityGet(nullptr);
     vTaskPrioritySet(nullptr,configMAX_PRIORITIES-4);
-    acquisitionTask=xTaskGetCurrentTaskHandle();attachInterrupt(digitalPinToInterrupt(PIN_RCLK),onRow,RISING);
+    acquisitionTask=xTaskGetCurrentTaskHandle();
+#ifdef DMD_STARTUP_GPIO
+    startupGpioSnapshot("PRE_ATTACH");
+#endif
+    attachInterrupt(digitalPinToInterrupt(PIN_RCLK),onRow,RISING);
+#ifdef DMD_STARTUP_GPIO
+    startupGpioSnapshot("POST_ATTACH");
+#endif
     stage("22 continuous signal monitor attached; startup silence is waiting");
     uint32_t frames=0,candidate=1,phase=0,generation=0;
     bool active=false,pending=false;
@@ -93,18 +132,43 @@ void loop() {
     uint32_t discardedGeneration=0;
     Counts previous={},monitor={};snapshot(monitor);
     uint32_t lastActivity=micros();const char *fatalReason=nullptr;
+#ifdef DMD_WS_IDLE_DISPLAY
+    uint32_t lastDmdEdge=lastActivity;
+#endif
     ContHandoverFailure handoverFailure={};
+#ifdef DMD_WS_PHASE_DIAG
+    WsPhase failurePhase = WsPhase::WifiOnly;
+#endif
     while(!fatalReason) {
+#ifdef DMD_DISCARD_COMPARE
+        if(discardReclaimPending && uint32_t(micros()-discardReclaimStarted)>=discardReclaimLimitUs) {
+            discardState.disposition="OWNERSHIP_RECLAIM_TIMEOUT";
+            fatalReason="Experimental DMA ownership reclaim timeout";break;
+        }
+#endif
         if(!active) {
             if(pending) {
                 const int result=contDiscard(discarded,discardedGeneration,false);
-                if(result<0){fatalReason="DMA ownership unsafe while waiting";break;}
+                if(result<0){
+#ifdef DMD_DISCARD_COMPARE
+                    if(discardReclaimPending){discardState.disposition="OWNERSHIP_FAILED";descriptorRecord("EXPERIMENT_OWNERSHIP_FAILED",discarded,discardedGeneration,1);}
+#endif
+                    fatalReason="DMA ownership unsafe while waiting";break;}
                 if(result>0)pending=false;
             }
             vTaskDelay(pdMS_TO_TICKS(5));Counts now={};
             if(!snapshot(now)){fatalReason="Counter read error while waiting";break;}
             const int dr=delta(now.rows,monitor.rows),dd=delta(now.dots,monitor.dots);
             monitor=now;
+#ifdef DMD_WS_IDLE_DISPLAY
+            const uint32_t sampledUs=micros();
+            if(dr || dd) {
+                lastDmdEdge=sampledUs;
+                wsDmdSilent.store(false);
+            } else if(uint32_t(sampledUs-lastDmdEdge)>=500000 && uint32_t(sampledUs-lastActivity)>=500000) {
+                wsDmdSilent.store(true);
+            }
+#endif
             if(!dr || dd<128) {
                 if(uint32_t(micros()-lastActivity)>10000) {
                     bool marked=false;portENTER_CRITICAL(&contMux);marked=contSession.markSilent();portEXIT_CRITICAL(&contMux);
@@ -116,8 +180,18 @@ void loop() {
             portENTER_CRITICAL(&contMux);contSession.returned(lastActivity);portEXIT_CRITICAL(&contMux);
             contEmit("SIGNAL_RETURN",dr,dd,replicaBuilt,contSession.attempts);
             if(pending) {
-                const int result=contDiscard(discarded,discardedGeneration,true);
-                if(result<0){fatalReason="DMA ownership unsafe after signal return";break;}
+                const int result=contDiscard(discarded,discardedGeneration,
+#ifdef DMD_DISCARD_COMPARE
+                    !discardReclaimPending
+#else
+                    true
+#endif
+                );
+                if(result<0){
+#ifdef DMD_DISCARD_COMPARE
+                    if(discardReclaimPending){discardState.disposition="OWNERSHIP_FAILED";descriptorRecord("EXPERIMENT_OWNERSHIP_FAILED",discarded,discardedGeneration,1);}
+#endif
+                    fatalReason="DMA ownership unsafe after signal return";break;}
                 if(!result)continue;
                 pending=false;
             }
@@ -125,16 +199,34 @@ void loop() {
             if(!initialMarker(previous)){contEmit("ALIGN_RETRY",1);snapshot(monitor);continue;}
             bool dirty=false;
             if(!contOpen(previous,current,generation,dirty)) {
+#ifdef DMD_DESCRIPTOR_TRACE
+                if(!descriptorTraceClosed)descriptorRecord("ALIGN_RETRY",current,generation,candidate,frames+1,unsigned(dirty),armCallbackCycles);
+#endif
+#ifdef DMD_DISCARD_COMPARE
+                if(dirty)discardState.natural(discardSelected.load(),candidate,"NATURAL_DIRTY_ALIGNMENT");
+#endif
                 if(dirty){pending=true;discarded=current;discardedGeneration=generation;++candidate;}
                 contEmit("ALIGN_RETRY",2);snapshot(monitor);continue;
             }
             filterPrevious=previous;filterLast={previous,UINT32_MAX,0,0,previous.levelEnd};
+#ifdef DMD_DESCRIPTOR_TRACE
+            if(!descriptorTraceClosed)descriptorRecord("ALIGNED",current,generation,candidate,frames+1,armCallbackCycles);
+#endif
+#ifdef DMD_DISCARD_COMPARE
+            if(discardState.reclaimed)discardState.disposition="RECLAIMED_REALIGNED";
+#endif
             phase=0;active=true;
             contEmit("ALIGNED",previous.rows,previous.dots,previous.filtered,contMaxAlignment);
             continue;
         }
         const uint32_t notifications=ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(10));
         if(!notifications) {
+#ifdef DMD_DESCRIPTOR_TRACE
+            if(!descriptorTraceClosed)descriptorRecord("TIMEOUT",current,generation,candidate,frames+1,phase);
+#endif
+#ifdef DMD_DISCARD_COMPARE
+            discardState.natural(discardSelected.load(),candidate,"NATURAL_RCLK_TIMEOUT");
+#endif
             contEnterWait(true,"RCLK timeout");pending=true;discarded=current;discardedGeneration=generation;
             ++candidate;active=false;snapshot(monitor);lastActivity=micros();continue;
         }
@@ -146,6 +238,12 @@ void loop() {
         const int dr=delta(c.rows,previous.rows),dd=delta(c.dots,previous.dots),df=delta(c.filtered,previous.filtered);
         const RdTraceRow row={c,frames*32+phase,notifications,isr,c.levelEnd};
         if(notifications!=1 || dr!=1 || dd!=128 || df!=(endFrame?1:0) || c.filtered!=c.filteredAfter) {
+#ifdef DMD_DESCRIPTOR_TRACE
+            if(!descriptorTraceClosed)descriptorRecord("VALIDATION_FAULT",current,generation,candidate,frames+1,phase,dr,dd,df,notifications);
+#endif
+#ifdef DMD_DISCARD_COMPARE
+            discardState.natural(discardSelected.load(),candidate,"NATURAL_VALIDATION_FAULT");
+#endif
             contEnterWait(false,"Clock or filtered RD validation mismatch");
             contEmit("VALIDATION_FAULT",phase,dr,dd,df);recordRdRow(row);
             pending=true;discarded=current;discardedGeneration=generation;++candidate;active=false;
@@ -153,14 +251,65 @@ void loop() {
         }
         previous=c;
         if(!endFrame){recordRdRow(row);++phase;continue;}
+#ifdef DMD_DISCARD_COMPARE
+        // After all candidate-1 row checks, with CS HIGH, before any normal handover.
+        if(candidate==1 && discardState.trigger(discardSelected.load(),candidate,true)) {
+            descriptorRecord("EXPERIMENT_TRIGGER",current,generation,candidate,0,32,FRAME_BYTES*8);
+            contEmit("EXPERIMENT_DISCARD_TRIGGER",candidate,generation,32,FRAME_BYTES);
+            recordRdRow(row);
+            contEnterWait(false,"Explicit experiment first-candidate discard");
+            pending=true;discarded=current;discardedGeneration=generation;
+            discardReclaimPending=true;discardReclaimStarted=micros();
+            ++candidate;active=false;snapshot(monitor);lastActivity=micros();continue;
+        }
+#endif
         spi_slave_transaction_t *completed=current;ReopenResult timing;
+#ifdef DMD_DESCRIPTOR_TRACE
+        const uint32_t completedGeneration=generation;
+#endif
+        const bool firstHandover=frames==0;
+        // Marker is handover entry, NOT queue entry: all descriptors were queued before ALIGNED.
+        const uint32_t handoverEntry=firstHandover?cycles():0;
         const ReopenError error=fastReopen(generation,previous.dots,HANDOVER_LIMIT_US*cyclesPerUs,closedCycles,true,timing);
+#ifdef DMD_WS_PHASE_DIAG
+        const auto diagnosticPhase = wsPhase.load();
+        auto &phaseMax = wsPhaseMax[unsigned(diagnosticPhase)];
+        const uint32_t elapsed = error == ReopenError::NOT_READY ? timing.observedOffset : timing.reopenOffset;
+        if (elapsed > phaseMax.load(std::memory_order_relaxed)) phaseMax.store(elapsed, std::memory_order_relaxed);
+        failurePhase = diagnosticPhase;
+#endif
         recordRdRow(row);
         if(timing.reopened){current=timing.next;generation=timing.generation;
             const uint32_t us=timing.reopenOffset/cyclesPerUs;if(us>contMaxReopen)contMaxReopen=us;}
         spi_slave_transaction_t *finished=nullptr;
-        const esp_err_t spiResult=spi_slave_get_trans_result(HOST,&finished,0);
+        const esp_err_t spiResult=descriptorResult(HOST,&finished,0);
         const bool bitsKnown=spiResult==ESP_OK && finished==completed && contOwned(finished);
+#ifdef DMD_DESCRIPTOR_TRACE
+        if(!descriptorTraceClosed) {
+            // Deferred: do not add work before fastReopen's CS decision.
+            const bool pre=error==ReopenError::NONE || error==ReopenError::DEADLINE || error==ReopenError::LATE_WRITE;
+            descriptorRecord("HANDOVER",completed,completedGeneration,candidate,frames+1,
+                timing.deadlineStartCycles,timing.callbackSeen?timing.deadlineStartCycles+timing.callbackOffset:0,
+                timing.deadlineStartCycles+timing.observedOffset,handoverEntry,
+                pre?timing.finalPreReopenCycles:0,timing.next,timing.generation);
+            descriptorRecord("RESULT",finished,completedGeneration,candidate,frames+1,
+                uint32_t(spiResult),bitsKnown?uint32_t(finished->trans_len):0,unsigned(error),
+                unsigned(timing.reopened),timing.reopened?timing.deadlineStartCycles+timing.reopenOffset:0,
+                completed,timing.generation);
+        }
+#endif
+        if(firstHandover && !contFirstTimingReady) {
+            const bool preReached=error==ReopenError::NONE || error==ReopenError::DEADLINE || error==ReopenError::LATE_WRITE;
+            const bool valid=bitsKnown && finished->trans_len==FRAME_BYTES*8 && error==ReopenError::NONE;
+            const char *reason=spiResult!=ESP_OK?"SPI result unavailable":(!bitsKnown?"SPI descriptor mismatch":
+                (finished->trans_len!=FRAME_BYTES*8?"SPI bit length mismatch":(valid?"handover passed":contHandoverReason(error,timing))));
+            contFirstTiming={frames+1,candidate,timing.deadlineStartCycles,handoverEntry,
+                timing.callbackSeen?timing.deadlineStartCycles+timing.callbackOffset:0,
+                timing.deadlineStartCycles+timing.observedOffset,preReached?timing.finalPreReopenCycles:0,
+                bitsKnown?uint32_t(finished->trans_len):0,dr,dd,timing.dotDelta,int(spiResult),
+                timing.callbackSeen,preReached,timing.reopened,valid,reason};
+            __atomic_store_n(&contFirstTimingReady,1,__ATOMIC_RELEASE);
+        }
         if(!bitsKnown || finished->trans_len!=FRAME_BYTES*8 || error!=ReopenError::NONE) {
             if(spiResult!=ESP_OK)fatalReason="SPI completion result unavailable";
             else if(!bitsKnown)fatalReason="SPI completion descriptor mismatch";
@@ -175,15 +324,34 @@ void loop() {
                 timing.deadlineStartCycles+timing.observedOffset,timing.callbackSeen};
             break;
         }
+#ifdef DMD_DISCARD_COMPARE
+        if(!discardState.mayPublish(candidate)){fatalReason="Experimental discard publication prohibited";break;}
+#endif
         Buffer *b=contOwned(finished);b->captureId=candidate;b->validatedRows=32;b->replicaEpoch=replicaEpoch;
         b->sequence=++frames;b->endUs=closedUs;
         if(xQueueSend(completedQueue,&b,0)!=pdTRUE){fatalReason="Completed buffer queue full";break;}
+#ifdef DMD_DESCRIPTOR_TRACE
+#ifdef DMD_DISCARD_COMPARE
+        if(discardState.reclaimed)discardState.disposition="RECLAIMED_ACCEPTED";
+#endif
+        if(!descriptorTraceClosed)descriptorFinish();
+#endif
         contFrames=frames;++candidate;phase=0;
         if(workerError){fatalReason="Worker validation error";break;}
     }
+#ifdef DMD_DESCRIPTOR_TRACE
+    descriptorFinish();
+#endif
     GPIO.out_w1ts=1u<<PIN_CS_OUT;detachInterrupt(digitalPinToInterrupt(PIN_RCLK));acquisitionTask=nullptr;
+#ifdef DMD_WS_IDLE_DISPLAY
+    wsDmdSilent.store(false);
+#endif
     vTaskPrioritySet(nullptr,saved);contStopped=true;
     portENTER_CRITICAL(&contMux);contSession.enterWait(false);replicaErrors=contSession.errors;contWaiting=true;portEXIT_CRITICAL(&contMux);
+#ifdef DMD_WS_PHASE_DIAG
+    Serial.printf("WS FAILURE_PHASE us=%lu phase=%s\n",
+                  (unsigned long)micros(), wsPhaseName(failurePhase));
+#endif
     if(handoverFailure.transaction) {
         const auto &f=handoverFailure;
         Serial.printf("CONT HANDOVER_FAIL transaction=%lu candidate=%lu reason=\"%s\" "

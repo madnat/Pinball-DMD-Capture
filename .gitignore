@@ -38,3 +38,6 @@ __pycache__/
 **/service-account*.json
 *.pem
 *.key
+
+**/mqtt_config.h
+**/dmd_ws_local.h

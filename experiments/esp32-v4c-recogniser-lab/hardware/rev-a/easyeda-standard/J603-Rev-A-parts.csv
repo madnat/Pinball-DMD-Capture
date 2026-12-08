@@ -1,0 +1,31 @@
+Comment,Designator,Footprint,LCSC Part #,Quantity,Review status
+BH254V-14P-GY,"J1,J2,J3,J4",HDR-TH_14P-P2.54-V-M,C48603662,4,Verify ribbon connector keying and fit
+SN74LVC244APWR,U1,TSSOP-20_L6.5-W4.4-P0.65-LS6.4-BL,C7668,1,Catalog part
+SN74HCT244PWR,"U2,U3",TSSOP-20_L6.5-W4.4-P0.65-LS6.4-BL,C6778,2,Catalog part
+33R,"R1,R2,R3,R4,R5,R6,R7,R8,R13,R14,R15,R16",R0603,C23140,12,Catalog part
+100k,"R9,R10,R11",R0603,C25803,3,Catalog part
+Accessory enable,"JP1,JP2",HDR-TH_2P-P2.54-V-M,,2,Header and removable shunt to source separately
+100nF,"C1,C2,C3",C0603,C1591,3,Catalog part
+ESP32 column 1,J6,HDR-TH_10P-P2.54-V-F,,1,Connector or socket to select and verify
+ESP32 column 2,J7,HDR-TH_10P-P2.54-V-F,,1,Connector or socket to select and verify
+ESP32 column 3,J8,HDR-TH_10P-P2.54-V-F,,1,Connector or socket to select and verify
+ESP32 column 4,J9,HDR-TH_10P-P2.54-V-F,,1,Connector or socket to select and verify
+Cabinet 12 V input,J5,,,1,Connector or socket to select and verify
+UART0 | 3.3 V,J10,HDR-TH_3P-P2.54-V-M,,1,Connector or socket to select and verify
+ESP32 5 V link | OPEN,JP3,HDR-TH_2P-P2.54-V-M,,1,Header and removable shunt to source separately
+RD capture link | OPEN,JP4,HDR-TH_2P-P2.54-V-M,,1,Header and removable shunt to source separately
+RCLK capture link | OPEN,JP5,HDR-TH_2P-P2.54-V-M,,1,Header and removable shunt to source separately
+DCLK capture link | OPEN,JP6,HDR-TH_2P-P2.54-V-M,,1,Header and removable shunt to source separately
+SDATA capture link | OPEN,JP7,HDR-TH_2P-P2.54-V-M,,1,Header and removable shunt to source separately
+0451001.MRL,F1,F2410,C3099,1,Provisional pending cabinet rail measurements
+SS34,D1,SMA_L4.4-W2.6-LS5.4,C8678,1,Catalog part
+SMBJ18A,D2,SMB_L4.6-W3.6-LS5.3,C152104,1,Provisional pending cabinet rail measurements
+LMR51420XDDCR,U4,SOT-23-6_L2.9-W1.6-P0.95-LS2.8,C5246146,1,Catalog part
+AP2112K-3.3TRG1,U5,SOT-23-5_L2.9-W1.6-P0.95-LS2.8,C51118,1,Catalog part
+4.7uF 50V X7R,"C4,C5",C1206,C513768,2,Catalog part
+100nF 50V,"C6,C7",C0603,C1591,2,Catalog part
+MWSA0605S-100MT,L1,IND-SMD_L6.6-W6.4,C408467,1,Catalog part
+13.7k,R12,R0603,C22793,1,Catalog part
+22uF 25V X7R,"C8,C9",C1210,C49118556,2,Catalog part
+1uF,"C10,C11",C0603,C15849,2,Catalog part
+TS-1088C-02026,"SW1,SW2",SW-SMD_2P-L4.0-W2.9,C455278,2,Verify switch footprint and placement
