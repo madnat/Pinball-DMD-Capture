@@ -11,6 +11,7 @@ Pinball Connect brings traditional pinball machines into the smart home. This pa
 | PC-003 | [Technical Architecture & NFRs](PC-003_Technical_Architecture.md) | Components, hosting, quality attributes |
 | PC-004 | [Information Model & Interfaces](PC-004_Information_Model.md) | Entities, events, proposed contracts |
 | PC-005 | [Development Roadmap & Validation](PC-005_Development_Roadmap.md) | Delivery, tests, traceability |
+| PC-006 | [Recogniser Interface Contract](PC-006_Recogniser_Interface_Contract.md) | Proposed device-to-core MQTT contract |
 
 ## Reading conventions
 
@@ -24,4 +25,4 @@ Pinball Connect brings traditional pinball machines into the smart home. This pa
 
 Suggested location: `docs/pinball-connect/` within `Pinball-DMD-Capture`. Markdown is the authoritative source. Keep existing acquisition experiments unchanged. Review as a documentation-only change before establishing revision 0.2. No code, firmware, live broker configuration or deployment changes are authorised by this pack.
 
-See [CHANGELOG](CHANGELOG.md). Product requirements use `FR-*`; quality requirements use `NFR-*`; validation cases use `V-*`. Preserve identifiers across revisions and record superseded requirements rather than silently reusing IDs.
+See [CHANGELOG](CHANGELOG.md). Product requirements use `FR-*`; quality requirements use `NFR-*`; validation cases use `V-*`; device interface requirements use `INT-*` and tests `IC-V*`. Preserve identifiers across revisions and record superseded requirements rather than silently reusing IDs.
