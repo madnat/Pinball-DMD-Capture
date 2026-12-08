@@ -1,22 +1,20 @@
 # PC-003 — Technical Architecture & Non-Functional Requirements
 
-**Revision:** 0.3 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.4 | **Date:** 2026-12-08 | **Status:** Draft for review
 
 ## 1. Architecture
 
-Agreed direction: single capture device per cabinet initially; central containerised core independent of the automation platform. Existing MQTT is a test implementation, not a binding contract. Review it read-only before defining an adapter or migration. No extra hardware purchase is assumed.
+Agreed direction: single capture device per cabinet initially; central containerised core independent of the automation platform. Existing MQTT is experimental, not normative. Direct binary WebSockets preferred for acquisition, MQTT comparison candidate; choose by controlled reliability and resource tests. Product integration remains independently selectable (MQTT/REST/WebSocket/webhooks/adapters). No extra hardware purchase is assumed.
 
 ```mermaid
 flowchart TD
   A[Original DMD controller] -->|Read-only signals| B[Cabinet capture device]
-  B -->|Generic pixels, CRC, timing, health| C[MQTT broker]
-  C --> D[Pinball Connect Core]
+  B -->|Direct WebSocket preferred, MQTT candidate| D[Pinball Connect Core]
   D --> E[(Local persistent database)]
   D --> F[Standalone web UI / API]
-  D -->|State and events| C
-  C --> G[Home Assistant / other adapters]
+  D -->|API, optional MQTT broker or adapters| G[Home Assistant / other adapters]
   B -. Full frames over RS-485 .-> H[Optional independent cabinet modules]
-  C -. Optional future events .-> H
+  D -. Optional future events .-> H
   H -. Local protected drivers .-> I[Accessory lights / motors / animations]
 ```
 
@@ -36,7 +34,7 @@ flowchart TD
 
 ## 2a. Independent output paths
 
-Capture produces a validated immutable frame record shared by two bounded, independent output paths: network (full-frame reference, then batching, then generic lossless change optimisation where validated) and optional local RS-485 (full frames at source cadence). Neither output can block acquisition or the other path. No requirement to transmit all physical bitplanes if a validated reconstructed format preserves necessary evidence; evaluate both formats before choosing. Do not suppress alternating bitplanes as though they were identical visible images. Acquisition must start and recover without broker connectivity. Reserve UART/pins, transceiver and connector in the next hardware review; no PCB change authorised here. See PC-006 and PC-007.
+Capture produces a validated immutable frame record shared by two bounded, independent output paths: network (full-frame reference, then batching, then generic lossless change optimisation where validated) and optional local RS-485 (full frames at source cadence). Neither output can block acquisition or the other path. No requirement to transmit all physical bitplanes if a validated reconstructed format preserves necessary evidence; evaluate both formats before choosing. Do not suppress alternating bitplanes as though they were identical visible images. Acquisition must start and recover without network or Core connectivity. Reserve UART/pins, transceiver and connector in the next hardware review; no PCB change authorised here. See PC-006 and PC-007.
 
 ### Timing and reliability hierarchy (agreed direction)
 
@@ -57,13 +55,13 @@ Record action-to-evidence (where independently observable), evidence-to-capture,
 
 ### Buffer ownership and overload
 
-Preallocate acquisition-owned DMA buffers and bounded output queues/pools; immutable frames with explicit lifetime/ownership. Reserve acquisition and local capacity so a stalled MQTT worker cannot exhaust shared memory or hold the local path. No allocation, blocking publish/enqueue, UART wait or consumer lock in the deadline-critical acquisition path. Copy or share validated data only when measured safe. Separate workers, bounded outboxes and measured high-water marks. Prefer short, fresh queues and no replay for RS-485; MQTT may tolerate bounded delay/retries when useful. Report every known loss and uncertain interval; do not claim recovery of absent data. Recover at independently decodable full records. If single-ESP32 concurrency cannot meet gates, evaluate a separate communications processor or FPGA acquisition front end; no change selected now.
+Preallocate acquisition-owned DMA buffers and bounded output queues/pools; immutable frames with explicit lifetime/ownership. Reserve acquisition and local capacity so a stalled network worker cannot exhaust shared memory or hold the local path. No allocation, blocking publish/enqueue, UART wait or consumer lock in the deadline-critical acquisition path. Copy or share validated data only when measured safe. Separate workers, bounded outboxes and measured high-water marks. Prefer short, fresh queues and no replay for RS-485; network transport may tolerate bounded delay/retries when useful. Report every known loss and uncertain interval; do not claim recovery of absent data. Recover at independently decodable full records. If single-ESP32 concurrency cannot meet gates, evaluate a separate communications processor or FPGA acquisition front end; no change selected now.
 
 ## 3. Deployment and proposed stack
 
-One service image targeting Linux ARM64 and AMD64; standalone Docker/Compose or HA OS app packaging. On HA Container, deploy alongside HA, not as a Supervisor-managed app. Existing MQTT broker may be reused; standalone installation may optionally deploy its own broker. Persistent database, configuration and profiles must survive container replacement. Develop on Mac with replay tests; version images and migrations via GitHub. Dedicated Pi/NAS/mini PC optional. Host CPU architecture and runtime compatibility must be verified.
+One service image targeting Linux ARM64 and AMD64; standalone Docker/Compose or HA OS app packaging. On HA Container, deploy alongside HA, not as a Supervisor-managed app. Direct WebSocket acquisition requires no broker. A broker is optional for product integration or necessary if MQTT acquisition wins qualification; reuse or bundle as appropriate. Core recognition and replay operate independently of network adapters. Persistent database, configuration and profiles must survive container replacement. Develop on Mac with replay tests; version images and migrations via GitHub. Dedicated Pi/NAS/mini PC optional. Host CPU architecture and runtime compatibility must be verified.
 
-Proposed stack: Python, Paho MQTT, NumPy and template OCR, SQLite, FastAPI, WebSockets and browser-based UI. These are not validated choices; benchmark CPU-bound recognition and use native code or multiprocessing if needed. Optional colourisation is a separate component with Linux/ARM compatibility and licensing unresolved. No dependency on colourisation for core operation.
+Proposed stack: Python, optional Paho MQTT adapter, NumPy and template OCR, SQLite, FastAPI, WebSockets and browser-based UI. These are not validated choices; benchmark CPU-bound recognition and use native code or multiprocessing if needed. Optional colourisation is a separate component with Linux/ARM compatibility and licensing unresolved. No dependency on colourisation for core operation.
 
 ## 4. Concurrency and overload
 
@@ -73,7 +71,7 @@ On overload, first defer analytics and reduce/suspend optional colourisation, li
 
 ## 5. Capacity model
 
-Earlier Fish Tales tests reported 1,242 grayscale frames in 30.53 s (~40.7 fps); use this as a planning assumption, not a universal machine rate. At 128×32, packed 2-bit grayscale is 1,024 bytes/frame. Unpacked grayscale is 4,096 and RGB24 is 12,288 bytes/frame. Rates exclude MQTT/TCP overhead, retransmission, fan-out, and compression.
+Earlier Fish Tales tests reported 1,242 grayscale frames in 30.53 s (~40.7 fps); use this as a planning assumption, not a universal machine rate. At 128×32, packed 2-bit grayscale is 1,024 bytes/frame. Unpacked grayscale is 4,096 and RGB24 is 12,288 bytes/frame. Rates exclude network protocol/TCP overhead, retransmission, fan-out, and compression.
 
 | Concurrent machines | Participants (4 each) | Frames/s | Packed Mbps | Raw packed GB/hour |
 |---:|---:|---:|---:|---:|
@@ -98,7 +96,7 @@ Participants are not independent DMD streams. Four is a planning assumption, not
 | NFR-PER-005 | Should | Ten simultaneous dashboard clients; test selected live DMD streams separately from full colourisation. |
 | NFR-REL-001 | Must | No additional capture loss caused by added features under defined standard test conditions; compare against baseline. |
 | NFR-REL-002 | Must | Zero cross-machine attribution errors and duplicate durable events in deterministic replay; explicit sequence gaps and incomplete sessions. |
-| NFR-REL-003 | Must | Recover after individual machine, broker or service restart; no false session completion; other machines unaffected by one device failure. |
+| NFR-REL-003 | Must | Recover after individual machine, network endpoint (including broker if used) or service restart; no false session completion; other machines unaffected by one device failure. |
 | NFR-REL-004 | Should | 24-hour standard-load soak with bounded memory, queues and storage; documented recovery test. |
 | NFR-DAT-001 | Must | Local owner-controlled data; persistent history, backup/restore and documented retention. |
 | NFR-SEC-001 | Must | Broker credentials and least-privilege topic access; authenticated API/configuration; no secrets in repository or logs; no unsolicited internet exposure. |
@@ -113,12 +111,20 @@ Participants are not independent DMD streams. Four is a planning assumption, not
 | NFR-PER-006 | Future / proposed | Local expansion p95 frame delivery <=10 ms after frame availability; effect initiation <=50 ms after recognition where safe; validate independently of Core. |
 | NFR-REL-005 | Must | Full-frame reliability baseline first; bounded independent buffers, explicit loss, automatic resynchronisation and no transmission-induced acquisition errors under standard test conditions. |
 
+| NFR-RES-001 | Must | Minimal cabinet firmware; measure per-core CPU, timing margin, minimum free heap, largest free block, stack high-water, static RAM/flash and reconnect peaks; protect acquisition and local reserves. |
+| NFR-TRN-001 | Must | Select one production network transport based on NET-01–10 reliability/resource evidence; WebSockets preferred candidate, MQTT comparator. No mandatory broker for direct acquisition; independent product adapters. |
+
+### Resource selection gate
+
+Compare the same source, acquisition code, hardware, build options, binary records, queue/age budgets, wireless conditions and security configuration. Reliability gates precede resource ranking: no added acquisition errors, explicit losses and recovery, acceptable verified delivery and latency. Among qualifying candidates favour worst-case timing margin, heap/stack headroom, CPU and simple deployment; do not optimise average utilisation at the expense of deadlines. Establish quantitative headroom thresholds from baseline measurements before qualification. No game-specific processing, LCD replica, local dashboard, base64 pixels, large history or redundant protocol stack in normal firmware. Reconstruction, batching and compression only when validated evidence and overall resource benefit justify them. Separate experimental builds; no second processor/FPGA commitment.
+
 ## 7. Open technical decisions
 
-Network frame representation, rate and loss-aware compression; RS-485 transceiver, pin allocation, topology, power, protection and baud validation; transport and buffering capabilities of current firmware; clock synchronisation; exact message encoding and QoS; recognition coverage and CPU profiling; database migration/backup procedure; HA discovery mapping; security and credential onboarding; optional Matter/adapters; future local expansion protocol. Existing acquisition has previously shown timing sensitivity when Wi-Fi/WebSockets were enabled; review latest evidence before assuming current firmware can sustain full-rate publishing.
+Network transport selection (NET-01–10), resource budgets, frame representation, rate and loss-aware compression; RS-485 transceiver, pin allocation, topology, power, protection and baud validation; transport and buffering capabilities of current firmware; clock synchronisation; exact message encoding and QoS; recognition coverage and CPU profiling; database migration/backup procedure; HA discovery mapping; security and credential onboarding; optional Matter/adapters; future local expansion protocol. Existing acquisition has previously shown timing sensitivity when Wi-Fi/WebSockets were enabled; review latest evidence before assuming current firmware can sustain full-rate publishing.
 
 ## Revision history
 
 0.1 — 2026-12-08 — Initial draft.
 0.2 — 2026-12-08 — Central recognition, independent output paths and optional RS-485 expansion.
 0.3 — 2026-12-08 — Reliability hierarchy, buffer isolation and separate acquisition/local/Core latency targets; supersedes 100 ms Core publication proposal.
+0.4 — 2026-12-08 — Minimal firmware, resource selection gates and direct acquisition versus product integration separation.

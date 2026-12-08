@@ -1,6 +1,6 @@
 # PC-001 — Product Definition & Vision
 
-**Revision:** 0.3 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.4 | **Date:** 2026-12-08 | **Status:** Draft for review
 
 ## 1. Vision
 
@@ -41,6 +41,9 @@ The product is not intended to compete head-to-head with Scorbit or recreate a c
 
 15. Real-time only where necessary: original gameplay remains entirely independent; capture meets the DMD interface deadlines, local expansion prioritises fresh responsive information, and Core prioritises integrity and recognition accuracy with sub-second normal interactive responsiveness. Establish full-frame reliability before optimising; preserve acquisition timestamps regardless of transport delay.
 
+16. Minimum viable cabinet firmware: implement only necessary acquisition, integrity, timing, efficient transport and essential diagnostics. Delegate game intelligence to Core or independent accessory modules. Measure and protect CPU, memory and acquisition timing headroom; avoid redundant protocol stacks and optional processing without demonstrated benefit.
+17. Separate acquisition transport from product integration. Use a common transport-independent binary record model; direct WebSockets preferred for acquisition, MQTT retained as comparative candidate pending evidence. One selected network protocol in initial production firmware; no mandatory broker if direct transport selected.
+
 ## 5. Product boundaries
 
 | Component | Responsibility | Timing |
@@ -73,3 +76,4 @@ Working product name and licensing; initial public release scope; profile contri
 | 0.1 | 2026-12-08 | Initial draft consolidating product discussions. |
 | 0.2 | 2026-12-08 | Agreed central recognition and independent wired expansion direction. |
 | 0.3 | 2026-12-08 | Agreed reliability-first design and differentiated timing expectations. |
+| 0.4 | 2026-12-08 | Agreed minimal firmware, resource headroom and transport-independent acquisition; WebSockets preferred pending tests. |

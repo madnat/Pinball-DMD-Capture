@@ -1,6 +1,6 @@
 # PC-006 — Capture Interface Contract (formerly Recogniser Interface Contract)
 
-**Revision:** 0.3 | **Date:** 2026-12-08 | **Status:** Agreed architectural direction; proposed wire details for review
+**Revision:** 0.4 | **Date:** 2026-12-08 | **Status:** Agreed architectural direction; proposed wire details for review
 
 Supersedes the edge-recognition proposal in PC-006 rev 0.1 (preserved in Git history). See [PC-003](PC-003_Technical_Architecture.md), [PC-004](PC-004_Information_Model.md), [PC-005](PC-005_Development_Roadmap.md), [PC-007](PC-007_Local_Expansion_Interface.md).
 
@@ -8,7 +8,7 @@ Supersedes the edge-recognition proposal in PC-006 rev 0.1 (preserved in Git his
 
 Capture firmware is game-independent within supported DMD electrical/protocol families. Capture, validated pixel reconstruction, CRC32, sequence, timing, generic lossless data optimisation, signal and health reporting belong on the cabinet device. All product game recognition, OCR, profiles, inference, sessions, player attribution, achievement counts and durable history belong in Core. A profile update must not require firmware flashing. The existing D1 Recogniser remains an experimental baseline and source of algorithms/fixtures, not the production interface.
 
-Optional local modules receive full DMD data independently over the proposed PC-007 bus; they may recognise patterns locally for their own effects. Network compression does not alter that feed. Capture must not depend on MQTT connectivity. No network, bus or UI task may block acquisition.
+Optional local modules receive full DMD data independently over the proposed PC-007 bus; they may recognise patterns locally for their own effects. Network compression does not alter that feed. Capture must not depend on network, broker or Core connectivity. No network, bus or UI task may block acquisition.
 
 ## 2. Evidence baseline
 
@@ -32,7 +32,11 @@ See [current state](../PINBALL_RECOGNISER_CURRENT_STATE.md), [as-is MQTT](../PIN
 
 CRC32 is a lookup hint, not unique identity: compare bytes for suppression and significant recognition cache matches. Cache keys include format/dimensions and profile version in Core. For mono1, 512 bytes at 128×32, row-major, first pixel MSB. Gray2 1024 bytes at 128×32; bit significance, grayscale reconstruction and phase/cadence validation remain open. Physical bitplanes may alternate; never collapse differing planes or equate them with reconstructed images. Choose initial format using paired recordings and recognition equivalence, not bandwidth alone. No fixed decimation until missed short features are quantified.
 
-## 4. Network topics and delivery (proposed)
+## 4. Network transport candidates and delivery (proposed)
+
+Common record types INFO, STATE, DIAGNOSTICS, FULL, REPEAT, GAP, HEARTBEAT and bounded BATCH carry the same logical fields on either transport. Binary pixel records and shared golden vectors independent of transport; exact byte layout, endianness and checksum remain open. Metadata encoding may differ only where explicitly specified. No game-specific fields. Direct WebSockets preferred subject to NET-01–10; MQTT comparator. Select one production client stack. Core association, validation and recognition are transport-independent.
+
+### MQTT candidate mapping (not mandatory)
 
 MQTT 3.1.1 minimum, prefix `pinballconnect/v1/device/<device_uid>/`. JSON metadata, binary frame records; schema_version=1 distinct from document revision. Proposed max JSON 2048 bytes; binary single-record max 8192 bytes proposed for initial supported displays (separate batch cap proposed below); reject malformed lengths and unknown major versions, allow additive fields. Unique device client ID and per-device broker ACL/credentials; TLS as trust boundary requires. Core associates UID with machine; never derive identity from title or IP.
 
@@ -47,6 +51,12 @@ MQTT 3.1.1 minimum, prefix `pinballconnect/v1/device/<device_uid>/`. JSON metada
 
 Info/state/diagnostics include schema_version, device_uid, boot_uid; state/diagnostics include capture_uid (nullable), uptime_us, increasing revision, last generated frame_seq and tx_record_seq, capture_state waiting/running/degraded/stopped, signal present/absent/unknown, nullable stop reason. Diagnostics additionally report checked_frames, capture_errors, network_drops, local_drops (null if unsupported), queue depth/capacity/highwater, reconnects, optional timing and heap metrics. Counters cumulative per boot unless explicitly capture-local. Proposed state heartbeat 5 s, diagnostics 10 s, stale after 15 s live silence; retained snapshots from old boot or stale session never establish freshness. No score, player, game profile or gameplay state fields are required on capture device. Power unknown unless separately evidenced. Product-facing topics remain PC-004.
 
+### Direct WebSocket candidate
+
+Capture initiates a persistent authenticated connection to a configured Core endpoint (candidate path /api/v1/capture/ws; not frozen). Negotiate protocol version, device/boot identity, capture epoch, supported formats and bounded record/batch size using INFO/HELLO and server acceptance; reject incompatible or unauthorised connections. Bind identity to provisioned credentials, not merely asserted UID; define duplicate connection policy. Use binary WebSocket messages for complete records/batches, not base64. Handle fragmentation with bounded reassembly. STATE/DIAGNOSTICS and heartbeat/ping-pong replace retained topic/will semantics; Core tracks last verified receipt, disconnect and stale state. Connectivity is not machine power. TLS as trust boundary requires; compare equivalent security configurations.
+
+Test simple streaming first, then optional cumulative ACK identifying device/boot/capture and highest contiguous validated tx_record_seq (scope explicitly receiver validation, not persistence or recognition). ACK cadence and bounded retry window TBD; gap reporting/resync must allow progress beyond irrecoverable missing records without falsely acknowledging them as received. Reconnect with bounded exponential backoff/jitter; never block acquisition. On reconnect exchange identity/watermarks and send a full current reference; declare unrecoverable ranges. No durable replay requirement. No stale events/actuation on historical catch-up. No commands beyond minimal handshake/health/optional receipt ACK in initial candidate. Reject oversized/invalid messages and apply per-device bounded server queues. Pinning library versions and measured timeout/heap behavior are qualification tasks.
+
 ## 5. Frame record semantics and optimisation
 
 Use independent monotonically increasing tx_record_seq per boot for generated network records (allocate before queueing), plus capture_uid and frame_seq to distinguish missing transport records from capture discontinuity. Full record includes shared logical fields and record type FULL. First valid image in every epoch/reconnect must be full. Full-frame reference mode is the correctness baseline. Start with complete physical bitplanes at the acquisition boundary, then evaluate reconstructed grayscale against that reference. No deliberate sampling as default. Preserve original frame timestamps and sequence independently of publish time.
@@ -57,17 +67,17 @@ GAP record (or diagnostics if record cannot be queued) identifies reason, captur
 
 Exact binary header, endianness, packing, packet checksum, record sequence policy and executable fixtures must be agreed before coding; logical fields shared with PC-007, not necessarily identical transport framing. No JSON/base64 image requirement.
 
-### MQTT batching and delivery assurance
+### Network batching and delivery assurance
 
 Agreed: prioritise complete accurate evidence over minimum network latency; Core normal interactive response is sub-second, not hard real-time. Test individual full frames first, then full-frame batches of 2/4/8, with proposed maximum batch age 200 ms measured from oldest queued frame. Flush on age, count or byte limit and at epoch boundary; do not mix epochs in a batch. Each contained record retains its sequence, source timestamp, format, length, image CRC and packet integrity. A versioned batch envelope shall allow bounded parsing; exact layout and limits pending fixtures. A lost batch may lose multiple frames; detect ranges and duplicates per contained record. No interpolation of missing evidence. Test full-frame batching before identical-run suppression.
 
-At 40.7 grayscale fps, eight frames fill in ~172 ms (oldest to newest), versus ~57 ms at 122 physical frames/s. Publications fall by 87.5% for full eight-frame batches; pixel volume unchanged. Illustrative 64-byte per-frame overhead: eight grayscale records = 8,704 B before batch framing; this exceeds the previous proposed 8,192 B single-record/message limit. Retain a separate per-record limit and negotiate/test bounded batch size; candidate batch cap 16 KiB including envelope, not a frozen limit. Smaller batches or age/byte caps may be needed for ESP32 heap and broker limits.
+At 40.7 grayscale fps, eight frames fill in ~172 ms (oldest to newest), versus ~57 ms at 122 physical frames/s. Message operations fall by 87.5% for full eight-frame batches; pixel volume unchanged. Illustrative 64-byte per-frame overhead: eight grayscale records = 8,704 B before batch framing; this exceeds the previous proposed 8,192 B single-record/message limit. Retain a separate per-record limit and negotiate/test bounded batch size; candidate batch cap 16 KiB including envelope, not a frozen limit. Smaller batches or age/byte caps may be needed for ESP32 heap and broker limits.
 
-QoS 0 and 1 are test candidates, not guarantees; TCP delivery within a connection does not cover application queue drops or reconnect loss. QoS 1 broker acknowledgement is not proof of Core ingestion or persistence; duplicates must be harmless. Instrument broker acceptance and Core verified receive separately. Keep retained health/state QoS 1. No QoS 2 requirement. Use nonblocking producer handoff to separate network worker; inspect supported ESP-MQTT enqueue/publish behaviour in pinned toolchain, bound the library outbox, and never call network APIs in acquisition path. Retries may delay data only within bounded age and capacity; old data may be retained as historical evidence only with provenance, never trigger stale automations. Explicit gap and full resync on loss. No promise of offline recovery beyond available buffers.
+For MQTT, QoS 0 and 1 are test candidates, not guarantees; TCP delivery within a connection does not cover application queue drops or reconnect loss. QoS 1 broker acknowledgement is not proof of Core ingestion or persistence; duplicates must be harmless. Instrument broker acceptance and Core verified receive separately. Keep retained health/state QoS 1. No QoS 2 requirement. Use nonblocking producer handoff to a separate network worker; inspect pinned ESP-MQTT enqueue/publish and WebSocket write timeout/allocation behaviour, bound library buffers/outboxes, and never call network APIs in acquisition path. For WebSockets, TCP alone is not proof of validated application receipt; compare optional ACK overhead and receipt evidence. Retries may delay data only within bounded age and capacity; old data may be retained as historical evidence only with provenance, never trigger stale automations. Explicit gap and full resync on loss. No promise of offline recovery beyond available buffers.
 
 ### Buffer and latency policy
 
-Preallocated acquisition-owned buffers, independent bounded network/local queues and protected local reserve; immutable ownership until consumers release. Network stalls must not exhaust shared acquisition/local capacity. Size queues by measured burst/heap/outbox limits; 32 records at illustrative 64-byte overhead require ~18 KiB mono1 (~262 ms) or 34 KiB gray2 (~786 ms), before other allocations. No fixed queue size selected. Network may buffer/retry briefly; local path sends fresh complete frames immediately. Drop with explicit counters/ranges rather than block capture, and bound backlog age to prevent stale live state. Test T1–T12 in PC-005; timing requirements in PC-003. Preserve full reference records for replay; compare every optimisation for evidence equivalence.
+Preallocated acquisition-owned buffers, independent bounded network/local queues and protected local reserve; immutable ownership until consumers release. Network stalls must not exhaust shared acquisition/local capacity. Size queues by measured burst/heap/outbox limits; 32 records at illustrative 64-byte overhead require ~18 KiB mono1 (~262 ms) or 34 KiB gray2 (~786 ms), before other allocations. No fixed queue size selected. Network may buffer/retry briefly; local path sends fresh complete frames immediately. Drop with explicit counters/ranges rather than block capture, and bound backlog age to prevent stale live state. Test T1–T12 and NET-01–10 in PC-005; timing requirements in PC-003. Preserve full reference records for replay; compare every optimisation for evidence equivalence.
 
 ## 6. Performance and processing
 
@@ -78,7 +88,7 @@ At full payload (excluding overhead): mono1 122×512 B/s = 0.50 Mbps/device, 4.0
 1. Freeze generic binary fixtures and schema; build raw-frame simulator and Core ingestion first.
 2. Port and test existing Fish Tales templates, score/bonus and lifecycle logic from D1 to Core against annotated recordings; no firmware change for profiles.
 3. Establish full-frame reference replay; evaluate physical versus reconstructed format; compare full-frame batching before lossless change-mode equivalence.
-4. Adapt capture firmware only after Core tests, in separate branch; preserve current Recogniser and hardware evidence. Remove broker startup gate only with regression tests. Test sustained acquisition and recovery under network load.
+4. Adapt capture firmware only after Core tests, in separate branch; preserve current Recogniser and hardware evidence. Remove network startup gate (including legacy broker gate) only with regression tests. Test sustained acquisition and recovery under network load.
 5. Reserve optional local interface in hardware review; PC-007 implementation not a core release gate.
 
 Legacy events may be used as comparison/annotation only, or explicitly isolated transitional adapter, never silently mixed into raw recognition sessions. No legacy topic compatibility obligation.
@@ -106,12 +116,15 @@ INT IDs preserve intent where possible; edge-specific observation responsibiliti
 See PC-005 V-014/015/021/022 and PC-007. Eight-device replay/soak and real radio validation required. No implementation tests have been run for the new design.
 
 | INT-021 | Full-frame batching preserves each record and bounded age/size; per-record gaps and duplicate detection; T5–T7 |
-| INT-022 | Independent preallocated acquisition/local reserves, bounded MQTT outbox and no network API in acquisition path; T8–T9 |
+| INT-022 | Independent preallocated acquisition/local reserves, bounded network buffers/outbox and no network API in acquisition path; T8–T9 |
+| INT-023 | Common records and transport adapters; WebSocket handshake/heartbeat/optional receipt ACK, MQTT candidate mapping; NET-01–10 |
+| INT-024 | One selected minimal production transport, measurable resource headroom and no unnecessary cabinet processing; PC-003 NFR-RES-001/NFR-TRN-001 |
 
 ## 9. Open decisions
 
-Initial frame representation and packing, exact binary schema and golden vectors, full vs change-only default, batch count/age/byte cap, QoS, buffering, repeat flush/resync limits, timing precision, security provisioning, capture recovery, measured throughput and recognition coverage. All numerical wire parameters are proposals. Optional command details and durable replay are deferred.
+Final network transport, WebSocket handshake/ACK and reconnect policy, resource thresholds, initial frame representation and packing, exact binary schema and golden vectors, full vs change-only default, batch count/age/byte cap, QoS, buffering, repeat flush/resync limits, timing precision, security provisioning, capture recovery, measured throughput and recognition coverage. All numerical wire parameters are proposals. Optional command details and durable replay are deferred.
 
 0.1 — 2026-12-08 — Edge-recognition proposal (superseded).
 0.2 — 2026-12-08 — Agreed generic capture and central recognition direction; independent local broadcast.
 0.3 — 2026-12-08 — Full-frame reliability first, MQTT batching before suppression, bounded independent buffers, delivery evidence and near-real-time targets.
+0.4 — 2026-12-08 — Common binary protocol; direct WebSocket preferred, MQTT comparator, one production client after qualification.
