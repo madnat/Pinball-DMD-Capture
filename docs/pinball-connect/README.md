@@ -1,18 +1,18 @@
 # Pinball Connect — design baseline
 
-**Revision:** 0.2 | **Date:** 2026-12-08 | **Status:** Draft for review | **Product name:** Working title
+**Revision:** 0.3 | **Date:** 2026-12-08 | **Status:** Draft for review | **Product name:** Working title
 
 Pinball Connect brings traditional pinball machines into the smart home. This pack defines the initial product direction, not a claim of implemented functionality. Home Assistant is the first integration, not a dependency of the core service.
 
-| ID | Document | Purpose |
-|---|---|---|
-| PC-001 | [Product Definition & Vision](PC-001_Product_Definition.md) | Why, audience, boundaries |
-| PC-002 | [Functional Requirements](PC-002_Functional_Requirements.md) | What the product shall do |
-| PC-003 | [Technical Architecture & NFRs](PC-003_Technical_Architecture.md) | Components, hosting, quality attributes |
-| PC-004 | [Information Model & Interfaces](PC-004_Information_Model.md) | Entities, events, proposed contracts |
-| PC-005 | [Development Roadmap & Validation](PC-005_Development_Roadmap.md) | Delivery, tests, traceability |
-| PC-006 | [Capture Interface Contract](PC-006_Recogniser_Interface_Contract.md) | Generic raw-frame network contract (legacy filename retained) |
-| PC-007 | [Local Expansion Interface](PC-007_Local_Expansion_Interface.md) | Optional independent RS-485 full-frame broadcast |
+| ID | Document | Purpose | Revision |
+|---|---|---|---|
+| PC-001 | [Product Definition & Vision](PC-001_Product_Definition.md) | Why, audience, boundaries | 0.3 |
+| PC-002 | [Functional Requirements](PC-002_Functional_Requirements.md) | What the product shall do | 0.2 |
+| PC-003 | [Technical Architecture & NFRs](PC-003_Technical_Architecture.md) | Components, hosting, quality attributes | 0.3 |
+| PC-004 | [Information Model & Interfaces](PC-004_Information_Model.md) | Entities, events, proposed contracts | 0.2 |
+| PC-005 | [Development Roadmap & Validation](PC-005_Development_Roadmap.md) | Delivery, tests, traceability | 0.3 |
+| PC-006 | [Capture Interface Contract](PC-006_Recogniser_Interface_Contract.md) | Generic raw-frame network contract (legacy filename retained) | 0.3 |
+| PC-007 | [Local Expansion Interface](PC-007_Local_Expansion_Interface.md) | Optional independent RS-485 full-frame broadcast | 0.2 |
 
 ## Reading conventions
 
@@ -29,3 +29,4 @@ Suggested location: `docs/pinball-connect/` within `Pinball-DMD-Capture`. Markdo
 See [CHANGELOG](CHANGELOG.md). Product requirements use `FR-*`; quality requirements use `NFR-*`; validation cases use `V-*`; device interface requirements use `INT-*` and tests in PC-006 and `EXP-V*` in PC-007. Preserve identifiers across revisions and record superseded requirements rather than silently reusing IDs.
 
 Agreed revision 0.2 direction: capture at the machine, recognise in Core, optional independent full-frame RS-485 expansion. Wire and electrical parameters remain proposed.
+Agreed revision 0.3 direction: reliability first; deadline-critical acquisition, responsive local expansion and sub-second normal Core interaction. Full-frame reference first, then MQTT batching and only then validated lossless suppression. Engineering parameters and T1–T12 tests remain proposed.

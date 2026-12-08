@@ -12,6 +12,10 @@ Added PC-006 as an evidence-based proposed device-to-core contract after reconci
 
 User agreed game-independent cabinet capture with raw pixel/CRC/timing transport and central recognition; game profiles update without firmware flashing. Optional local receive-only RS-485 broadcast for distributed 2–3 m cabinet modules, independent of network/Core and full-frame even when network is optimised. Revised PC-001–006, added PC-007. Previous edge-recognition draft superseded in Git history; experimental Recogniser unchanged. Detailed wire/electrical choices and performance remain unvalidated.
 
+## 0.3 — 2026-12-08 — Reliability and timing
+
+Agreed reliability-first architecture: original gameplay independent, deadline-critical capture, fresh local full-frame RS-485 delivery, and near-real-time Core with sub-second normal interactions. Preserve timestamps and evidence; no transmission backpressure on acquisition or cross-path starvation. Establish full-frame baseline, evaluate physical versus grayscale, test MQTT batching before change suppression, benchmark QoS 0/1, and distinguish broker acknowledgement from Core receive. Added T1–T12 investigation programme and revised provisional latency targets (supersedes Core 100 ms publication target). Updated PC-001/003/005/006 to 0.3, PC-007 to 0.2, README and changelog; PC-002/004 unchanged at 0.2. All numeric engineering settings remain unvalidated; no firmware, hardware or tests executed.
+
 ## Next revision (planned)
 
 Review and resolve requirements, review PC-006/007 and their open decisions, confirm first milestone and initial test fixtures, and record any changes before approving a development baseline.

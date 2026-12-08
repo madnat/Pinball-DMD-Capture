@@ -1,6 +1,6 @@
 # PC-003 — Technical Architecture & Non-Functional Requirements
 
-**Revision:** 0.2 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.3 | **Date:** 2026-12-08 | **Status:** Draft for review
 
 ## 1. Architecture
 
@@ -36,7 +36,28 @@ flowchart TD
 
 ## 2a. Independent output paths
 
-Capture produces a validated immutable frame record shared by two bounded, independent output paths: network (generic lossless change optimisation where validated) and optional local RS-485 (full frames at source cadence). Neither output can block acquisition or the other path. No requirement to transmit all physical bitplanes if a validated reconstructed format preserves necessary evidence; evaluate both formats before choosing. Do not suppress alternating bitplanes as though they were identical visible images. Acquisition must start and recover without broker connectivity. Reserve UART/pins, transceiver and connector in the next hardware review; no PCB change authorised here. See PC-006 and PC-007.
+Capture produces a validated immutable frame record shared by two bounded, independent output paths: network (full-frame reference, then batching, then generic lossless change optimisation where validated) and optional local RS-485 (full frames at source cadence). Neither output can block acquisition or the other path. No requirement to transmit all physical bitplanes if a validated reconstructed format preserves necessary evidence; evaluate both formats before choosing. Do not suppress alternating bitplanes as though they were identical visible images. Acquisition must start and recover without broker connectivity. Reserve UART/pins, transceiver and connector in the next hardware review; no PCB change authorised here. See PC-006 and PC-007.
+
+### Timing and reliability hierarchy (agreed direction)
+
+Original machine safety and gameplay are independent of this product. Acquisition is deadline-critical; local accessories are time-sensitive; Core is near real-time, not a deterministic controller. Correct capture and interpretation outrank minimal network latency. Sub-second responsiveness for normal interactive functions is the agreed user expectation, not a guarantee during outages or when recognition needs longer evidence.
+
+Priority under contention: original machine safety; capture; integrity and timing of evidence; fresh local expansion; network delivery completeness; Core presentation latency; bandwidth/resource optimisation. Local safety and independent physical interlocks always apply. Prioritisation must be verified on hardware, not inferred from task priorities alone.
+
+| Path/function | Proposed measurement or target (not yet demonstrated) |
+|---|---|
+| Acquisition | Meet actual hardware deadlines; existing V4c 100 µs handover threshold is a baseline for that implementation, not a universal specification. |
+| RS-485 | Complete frame available to receiver within 10 ms of validated source frame being available at capture (p95 proposed). |
+| Local effect | Initiate within 50 ms after sufficient recognition evidence at module, if safe; mechanical completion separate. |
+| Core score | p95 <=500 ms from availability of sufficient captured evidence to displayed update under standard load. |
+| Core event / dashboard | p95 <1 s from availability of sufficient captured evidence to published event / visible state under standard load; external automation execution measured separately. |
+| History and statistics | 1–5 s illustrative normal update target; historical analysis non-time-critical. |
+
+Record action-to-evidence (where independently observable), evidence-to-capture, capture-to-receiver, recognition and publication/UI latency separately; preserve source timestamps, report p95/p99 and maxima. Do not use unsynchronised clocks to calculate one-way delay without measured correlation/error bounds. No forced inference simply to meet a target.
+
+### Buffer ownership and overload
+
+Preallocate acquisition-owned DMA buffers and bounded output queues/pools; immutable frames with explicit lifetime/ownership. Reserve acquisition and local capacity so a stalled MQTT worker cannot exhaust shared memory or hold the local path. No allocation, blocking publish/enqueue, UART wait or consumer lock in the deadline-critical acquisition path. Copy or share validated data only when measured safe. Separate workers, bounded outboxes and measured high-water marks. Prefer short, fresh queues and no replay for RS-485; MQTT may tolerate bounded delay/retries when useful. Report every known loss and uncertain interval; do not claim recovery of absent data. Recover at independently decodable full records. If single-ESP32 concurrency cannot meet gates, evaluate a separate communications processor or FPGA acquisition front end; no change selected now.
 
 ## 3. Deployment and proposed stack
 
@@ -73,7 +94,7 @@ Participants are not independent DMD streams. Four is a planning assumption, not
 | NFR-PER-001 | Must | Eight concurrent active games and 32 participant records on affordable hardware; validate alongside representative HA workloads. |
 | NFR-PER-002 | Should | Twenty concurrent active games on suitable low-cost hardware; explore forty without making it a release gate. |
 | NFR-PER-003 | Proposed | At eight-machine standard test, host average CPU below 70%, stable memory and sufficient HA headroom; profile p95/p99 queue delays. |
-| NFR-PER-004 | Proposed | Recognised-event-to-publication p95 <100 ms, dashboard state update within 1 s; measure action-to-recognition separately. |
+| NFR-PER-004 | Proposed | Core p95 evidence-to-publication/dashboard <1 s under standard load; score replication p95 <=500 ms proposed. Supersedes prior 100 ms publication target; measure recognition delay and downstream automation separately. |
 | NFR-PER-005 | Should | Ten simultaneous dashboard clients; test selected live DMD streams separately from full colourisation. |
 | NFR-REL-001 | Must | No additional capture loss caused by added features under defined standard test conditions; compare against baseline. |
 | NFR-REL-002 | Must | Zero cross-machine attribution errors and duplicate durable events in deterministic replay; explicit sequence gaps and incomplete sessions. |
@@ -85,10 +106,12 @@ Participants are not independent DMD streams. Four is a planning assumption, not
 | NFR-SAF-001 | Must | Read-only factory interface; future actuators have isolated appropriately rated drivers, limits, watchdog, safe-off defaults, local interlocks and explicit arming; no replay of stale control commands. |
 | NFR-OBS-001 | Must | Expose per-machine input rate, gaps, queue depth, recognition failures, latency, service health and version. |
 | NFR-EXT-001 | Must | Versioned public semantic contracts and machine profiles; no schema changes for each new title. |
-
 | NFR-EXT-002 | Must | Game-independent capture contract; machine-specific recognition and profile updates run in Core without firmware flashing. |
 | NFR-EXP-001 | Future | Receive-only RS-485 broadcast for distributed 2–3 m cabinet runs; validate 5 m and eight modules as proposed engineering targets. |
 | NFR-EXP-002 | Future | Local feed independent of network and Core; bounded buffers, explicit loss, no additional acquisition errors under validated conditions. |
+
+| NFR-PER-006 | Future / proposed | Local expansion p95 frame delivery <=10 ms after frame availability; effect initiation <=50 ms after recognition where safe; validate independently of Core. |
+| NFR-REL-005 | Must | Full-frame reliability baseline first; bounded independent buffers, explicit loss, automatic resynchronisation and no transmission-induced acquisition errors under standard test conditions. |
 
 ## 7. Open technical decisions
 
@@ -98,3 +121,4 @@ Network frame representation, rate and loss-aware compression; RS-485 transceive
 
 0.1 — 2026-12-08 — Initial draft.
 0.2 — 2026-12-08 — Central recognition, independent output paths and optional RS-485 expansion.
+0.3 — 2026-12-08 — Reliability hierarchy, buffer isolation and separate acquisition/local/Core latency targets; supersedes 100 ms Core publication proposal.
