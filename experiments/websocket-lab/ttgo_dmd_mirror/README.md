@@ -6,6 +6,41 @@ This is live hardware capture, not synthetic patterns or replay. Uses the existi
 
 Wiring is unchanged: RD GPIO26, RCLK GPIO25, DCLK GPIO33, SDATA GPIO13, CS GPIO27 jumpered to GPIO32. Use the existing interface and wiring. No scope probe is required. Local Wi-Fi configuration is in ignored `src/dmd_ws_local.h`; firmware images contain it and must remain local.
 
+## D1 live mirror into Pinball Connect Core
+
+The `d1_dmd_mirror` environment uses the TTGO SPI ISR timing profile
+with DCLK on GPIO22 and LCD rendering disabled. The remaining DMD
+connections match the TTGO wiring above. `d1_dmd_mirror_diag` also sends
+bench status on connection and at a terminal capture error.
+
+For a Core bench preview, point the mirror's local `DMD_WS_URL` at
+`ws://<bench-host-lan-ip>:8765/dmd`. Start a local Core instance with one
+provisioned bench device using the Core README on
+`feature/pinball-connect-baseline`. Run the bridge below from the
+repository root using the Core Python environment and the same private
+device file. The command assumes the Core source is in
+`$CORE_PATH` and the local server is on port 8000.
+
+```sh
+PYTHONPATH="$CORE_PATH" "$CORE_PATH/.venv/bin/python" \
+  bench/net01-net04/mirror_to_core.py --bind "$BENCH_LAN_IP" --devices "$DEVICES_FILE"
+```
+
+Open `http://127.0.0.1:8000/` on the Core host. The bridge converts each
+mirror image to three preview planes so Core renders all four shades.
+Core's accepted-frame counter counts those planes, at three records per
+mirror image. This temporary bridge uses Core's replay preview path.
+The existing dmdext format on the D1 is unchanged.
+
+On 10 December 2026 the cabinet-powered D1 displayed live Fish Tales
+in Core at about 41 images per second. The four-minute diagnostic run
+delivered 9,223 four-shade images with zero Core CRC failures. Three
+brief WebSocket send interruptions recovered automatically. The D1
+reported no terminal capture error in that run. Capture and ingestion
+with the browser closed, screen lock with the host awake, and host
+sleep still need separate tests. The original dmdext receiver was
+unavailable during the Core test.
+
 ## Build and verify
 
 ```sh

@@ -36,6 +36,22 @@ struct WsFrame {
 static QueueHandle_t wsQueue;
 static std::atomic<uint32_t> wsReady{0}, wsOfflineDrops{0}, wsQueueDrops{0};
 
+#ifdef DMD_WS_STOP_DIAG
+static std::atomic<const char *> wsStopReason{nullptr};
+static uint32_t wsStopTransaction, wsStopHandoverCycles, wsStopCyclesPerUs;
+static bool wsStopCallbackSeen;
+
+static void wsReportCaptureStop(const char *reason, uint32_t transaction,
+                                uint32_t elapsedCycles, uint32_t cyclesPerUs,
+                                bool callbackSeen) {
+    wsStopTransaction = transaction;
+    wsStopHandoverCycles = elapsedCycles;
+    wsStopCyclesPerUs = cyclesPerUs;
+    wsStopCallbackSeen = callbackSeen;
+    wsStopReason.store(reason, std::memory_order_release);
+}
+#endif
+
 #ifdef DMD_WS_PHASE_DIAG
 enum class WsPhase : unsigned { WifiOnly, Connecting, Idle, Streaming, Count };
 static std::atomic<WsPhase> wsPhase{WsPhase::WifiOnly};
@@ -167,6 +183,10 @@ static void wsTask(void *) {
     esp_websocket_client_handle_t client = nullptr;
     uint32_t attempts = 0, connections = 0, sent = 0, staleDrops = 0;
     uint32_t sendDrops = 0, dimensionErrors = 0, startErrors = 0;
+#ifdef DMD_WS_STOP_DIAG
+    uint32_t statusConnection = 0;
+    const char *reportedStop = nullptr;
+#endif
     uint32_t lastAttempt = millis() - 2000, lastWifi = millis(), lastReport = millis();
     for (;;) {
         const uint32_t now = millis();
@@ -269,6 +289,30 @@ static void wsTask(void *) {
             }
         }
         const uint32_t ready = wsReady.load();
+#ifdef DMD_WS_STOP_DIAG
+        const char *stop = wsStopReason.load(std::memory_order_acquire);
+        if (client && ready && (ready != statusConnection || stop != reportedStop)) {
+            char status[256];
+            const int length = snprintf(status, sizeof(status),
+                "D1 STATUS capture=%s reason=%s sent=%lu send_drops=%lu "
+                "transaction=%lu handover_cycles=%lu cycles_per_us=%lu callback_seen=%u",
+                stop ? "stopped" : "no_terminal_error", stop ? stop : "-",
+                (unsigned long)sent, (unsigned long)sendDrops,
+                (unsigned long)(stop ? wsStopTransaction : 0),
+                (unsigned long)(stop ? wsStopHandoverCycles : 0),
+                (unsigned long)(stop ? wsStopCyclesPerUs : 0),
+                unsigned(stop && wsStopCallbackSeen));
+            if (length > 0 && size_t(length) < sizeof(status) &&
+                esp_websocket_client_send_text(client, status, length, pdMS_TO_TICKS(100)) == length) {
+                statusConnection = ready;
+                reportedStop = stop;
+            } else {
+                wsReady.store(0);
+                wsLink.store(WsLink::Closed);
+                continue;
+            }
+        }
+#endif
         const bool gateOpen = wsTransmitRequested.load() && wsGateCount.load() >= StreamGate::required;
         if (gateOpen != gateReported) {
             gateReported = gateOpen;

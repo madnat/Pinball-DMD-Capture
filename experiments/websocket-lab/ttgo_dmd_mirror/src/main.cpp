@@ -22,7 +22,10 @@
 #endif
 
 // Original ESP32 TTGO T-Display. All J603 inputs AFTER level shifters.
-constexpr int PIN_RD=26, PIN_RCLK=25, PIN_DCLK=33, PIN_SDATA=13;
+#ifndef DMD_DCLK_GPIO
+#define DMD_DCLK_GPIO 33
+#endif
+constexpr int PIN_RD=26, PIN_RCLK=25, PIN_DCLK=DMD_DCLK_GPIO, PIN_SDATA=13;
 constexpr int PIN_CS_OUT=27, PIN_CS_IN=32; // Retain local 27 -> 32 jumper.
 constexpr spi_host_device_t HOST=SPI2_HOST;
 constexpr pcnt_unit_t ROW_PCNT=PCNT_UNIT_0, DOT_PCNT=PCNT_UNIT_1,
