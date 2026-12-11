@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!requirements.txt
+!pinball_connect/
+!pinball_connect/*.py
+!pinball_connect/static/
+!pinball_connect/static/*
