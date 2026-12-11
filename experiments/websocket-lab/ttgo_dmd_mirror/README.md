@@ -105,3 +105,24 @@ writes completed in 108–400 ms. D2 reported zero SPI CRC, length, or
 sequence errors, 261 send-queue drops, and 47 stale-frame discards.
 The underlying network stalls and occasional D1 startup handover failures
 remain open.
+
+## Single-D1 milestone
+
+Build `d1_dmd_mirror_120us_ws1200` to capture J603 and send directly to the
+existing Core bridge over Wi-Fi from one ESP32. This profile uses the
+120 µs capture handover deadline and the 1.2-second WebSocket write timeout.
+The two-board profiles above remain available for rollback.
+
+In a live run that included gameplay, Core averaged about 40 images/s over
+9 minutes 42 seconds after a deliberate Core statistics reset. There were
+no unplanned Core reconnects, Core CRC failures, or D1 capture errors. D1
+completed all 49 slow writes in 112–379 ms, recorded 318 queue drops and
+55 stale-frame discards, and logged a maximum DMA reopen time of 96 µs.
+
+In three cabinet power cycles, the relay was off for 16 seconds each time
+and D1 stayed USB-powered. Core showed fresh frames 0.54 s and 2.97 s after
+the first two relay-on commands. On the third start, D1 acquired 31
+refreshes and then exceeded the 120 µs deadline at chip-select reopen.
+Core received no fresh frame within 30 s. This verifies live single-board
+operation and records an unresolved J603 restart failure. Cabinet-powered
+D1 cold boots remain to be qualified.
