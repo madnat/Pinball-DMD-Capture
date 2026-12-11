@@ -463,6 +463,10 @@ void loop() {
 #endif
     GPIO.out_w1ts=1u<<PIN_CS_OUT;detachInterrupt(digitalPinToInterrupt(PIN_RCLK));acquisitionTask=nullptr;
     vTaskPrioritySet(nullptr,saved);contStopped=true;
+#ifdef DMD_WS_STOP_DIAG
+    wsReportCaptureStop(fatalReason, handoverFailure.transaction,
+                        handoverFailure.elapsedCycles, cyclesPerUs, handoverFailure.callbackSeen);
+#endif
     portENTER_CRITICAL(&contMux);contSession.enterWait(false);replicaErrors=contSession.errors;contWaiting=true;portEXIT_CRITICAL(&contMux);
 #ifdef DMD_WS_PHASE_DIAG
     Serial.printf("WS FAILURE_PHASE us=%lu phase=%s\n",

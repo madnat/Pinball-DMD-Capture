@@ -36,6 +36,22 @@ struct WsFrame {
 static QueueHandle_t wsQueue;
 static std::atomic<uint32_t> wsReady{0}, wsOfflineDrops{0}, wsQueueDrops{0};
 
+#ifdef DMD_WS_STOP_DIAG
+static std::atomic<const char *> wsStopReason{nullptr};
+static uint32_t wsStopTransaction, wsStopHandoverCycles, wsStopCyclesPerUs;
+static bool wsStopCallbackSeen;
+
+static void wsReportCaptureStop(const char *reason, uint32_t transaction,
+                                uint32_t elapsedCycles, uint32_t cyclesPerUs,
+                                bool callbackSeen) {
+    wsStopTransaction = transaction;
+    wsStopHandoverCycles = elapsedCycles;
+    wsStopCyclesPerUs = cyclesPerUs;
+    wsStopCallbackSeen = callbackSeen;
+    wsStopReason.store(reason, std::memory_order_release);
+}
+#endif
+
 #ifdef DMD_WS_PHASE_DIAG
 enum class WsPhase : unsigned { WifiOnly, Connecting, Idle, Streaming, Count };
 static std::atomic<WsPhase> wsPhase{WsPhase::WifiOnly};
@@ -57,7 +73,8 @@ static StreamGate wsStreamGate, wsCaptureGate;
 static std::atomic<bool> wsNetworkRequested{false}, wsConnectRequested{false}, wsTransmitRequested{false};
 static std::atomic<unsigned> wsCaptureStable{0};
 static std::atomic<uint32_t> wsGateCount{0}, wsGateSuppressed{0};
-static void wsOffer(const uint8_t *pixels, uint32_t capturedUs, uint32_t epoch) {
+static void wsOffer(const uint8_t *pixels, uint32_t capturedUs, uint32_t epoch,
+                    const uint8_t *packedPlanes = nullptr) {
 #ifdef DMD_WS_PHASE_DIAG
     if (!wsFramesEnabled.load()) return;
 #endif
@@ -74,7 +91,13 @@ static void wsOffer(const uint8_t *pixels, uint32_t capturedUs, uint32_t epoch) 
     WsFrame frame;
     frame.connection = connection;
     frame.acquiredUs = dmd_ws::acquisitionTime(esp_timer_get_time(), capturedUs);
-    dmd_ws::gray2(frame.bytes, pixels, uint32_t(frame.acquiredUs / 1000));
+    const uint32_t timestampMs = uint32_t(frame.acquiredUs / 1000);
+    if (packedPlanes) {
+        dmd_ws::frameHeader(frame.bytes, timestampMs);
+        memcpy(frame.bytes + dmd_ws::frameHeaderBytes, packedPlanes, 2 * dmd_ws::planeBytes);
+    } else {
+        dmd_ws::gray2(frame.bytes, pixels, timestampMs);
+    }
     if (xQueueSend(wsQueue, &frame, 0) != pdTRUE) ++wsQueueDrops;
 }
 
@@ -90,8 +113,22 @@ static void wsEvent(void *, esp_event_base_t, int32_t event, void *) {
 }
 
 static bool wsSend(esp_websocket_client_handle_t client, const uint8_t *data, int length) {
+#ifdef DMD_WS_WRITE_TIMEOUT_MS
+    const uint32_t start = millis();
+    const int written = esp_websocket_client_send_bin(
+        client, reinterpret_cast<const char *>(data), length,
+        pdMS_TO_TICKS(DMD_WS_WRITE_TIMEOUT_MS));
+    const uint32_t elapsed = millis() - start;
+    if (written != length || elapsed >= 100) {
+        Serial.printf("WS WRITE bytes=%d expected=%d elapsedMs=%u wifi=%u\n",
+                      written, length, unsigned(elapsed),
+                      unsigned(WiFi.status() == WL_CONNECTED));
+    }
+    return written == length;
+#else
     return esp_websocket_client_send_bin(client, reinterpret_cast<const char *>(data), length,
                                          pdMS_TO_TICKS(100)) == length;
+#endif
 }
 
 static void wsTask(void *) {
@@ -167,6 +204,10 @@ static void wsTask(void *) {
     esp_websocket_client_handle_t client = nullptr;
     uint32_t attempts = 0, connections = 0, sent = 0, staleDrops = 0;
     uint32_t sendDrops = 0, dimensionErrors = 0, startErrors = 0;
+#ifdef DMD_WS_STOP_DIAG
+    uint32_t statusConnection = 0;
+    const char *reportedStop = nullptr;
+#endif
     uint32_t lastAttempt = millis() - 2000, lastWifi = millis(), lastReport = millis();
     for (;;) {
         const uint32_t now = millis();
@@ -269,6 +310,30 @@ static void wsTask(void *) {
             }
         }
         const uint32_t ready = wsReady.load();
+#ifdef DMD_WS_STOP_DIAG
+        const char *stop = wsStopReason.load(std::memory_order_acquire);
+        if (client && ready && (ready != statusConnection || stop != reportedStop)) {
+            char status[256];
+            const int length = snprintf(status, sizeof(status),
+                "D1 STATUS capture=%s reason=%s sent=%lu send_drops=%lu "
+                "transaction=%lu handover_cycles=%lu cycles_per_us=%lu callback_seen=%u",
+                stop ? "stopped" : "no_terminal_error", stop ? stop : "-",
+                (unsigned long)sent, (unsigned long)sendDrops,
+                (unsigned long)(stop ? wsStopTransaction : 0),
+                (unsigned long)(stop ? wsStopHandoverCycles : 0),
+                (unsigned long)(stop ? wsStopCyclesPerUs : 0),
+                unsigned(stop && wsStopCallbackSeen));
+            if (length > 0 && size_t(length) < sizeof(status) &&
+                esp_websocket_client_send_text(client, status, length, pdMS_TO_TICKS(100)) == length) {
+                statusConnection = ready;
+                reportedStop = stop;
+            } else {
+                wsReady.store(0);
+                wsLink.store(WsLink::Closed);
+                continue;
+            }
+        }
+#endif
         const bool gateOpen = wsTransmitRequested.load() && wsGateCount.load() >= StreamGate::required;
         if (gateOpen != gateReported) {
             gateReported = gateOpen;

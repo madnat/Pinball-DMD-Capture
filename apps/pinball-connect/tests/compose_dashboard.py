@@ -73,8 +73,14 @@ async def browser_frame(page, sender, sample):
         "document.querySelector('#dmd').dataset.frame === frame", arg=[uid, str(sample.frame)],
     )
     rgb = await page.locator("#dmd").evaluate("""canvas => {
-        const rgba = canvas.getContext("2d").getImageData(0, 0, 128, 32).data;
-        return Array.from({length: 4096}, (_, i) => Number(rgba[i * 4] === 255));
+        const {width, height} = canvas;
+        const pitch = width / 128;
+        const rgba = canvas.getContext("2d").getImageData(0, 0, width, height).data;
+        return Array.from({length: 4096}, (_, i) => {
+            const x = (i % 128) * pitch + Math.floor(pitch / 2);
+            const y = Math.floor(i / 128) * pitch + Math.floor(pitch / 2);
+            return Number(rgba[4 * (y * width + x)] === 255);
+        });
     }""")
     pixels = [(sample.pixels[i // 8] >> (7 - i % 8)) & 1 for i in range(4096)]
     assert 0 < sum(pixels) < 4096

@@ -6,6 +6,41 @@ This is live hardware capture, not synthetic patterns or replay. Uses the existi
 
 Wiring is unchanged: RD GPIO26, RCLK GPIO25, DCLK GPIO33, SDATA GPIO13, CS GPIO27 jumpered to GPIO32. Use the existing interface and wiring. No scope probe is required. Local Wi-Fi configuration is in ignored `src/dmd_ws_local.h`; firmware images contain it and must remain local.
 
+## D1 live mirror into Pinball Connect Core
+
+The `d1_dmd_mirror` environment uses the TTGO SPI ISR timing profile
+with DCLK on GPIO22 and LCD rendering disabled. The remaining DMD
+connections match the TTGO wiring above. `d1_dmd_mirror_diag` also sends
+bench status on connection and at a terminal capture error.
+
+For a Core bench preview, point the mirror's local `DMD_WS_URL` at
+`ws://<bench-host-lan-ip>:8765/dmd`. Start a local Core instance with one
+provisioned bench device using the Core README on
+`feature/pinball-connect-baseline`. Run the bridge below from the
+repository root using the Core Python environment and the same private
+device file. The command assumes the Core source is in
+`$CORE_PATH` and the local server is on port 8000.
+
+```sh
+PYTHONPATH="$CORE_PATH" "$CORE_PATH/.venv/bin/python" \
+  bench/net01-net04/mirror_to_core.py --bind "$BENCH_LAN_IP" --devices "$DEVICES_FILE"
+```
+
+Open `http://127.0.0.1:8000/` on the Core host. The bridge converts each
+mirror image to three preview planes so Core renders all four shades.
+Core's accepted-frame counter counts those planes, at three records per
+mirror image. This temporary bridge uses Core's replay preview path.
+The existing dmdext format on the D1 is unchanged.
+
+On 10 December 2026 the cabinet-powered D1 displayed live Fish Tales
+in Core at about 41 images per second. The four-minute diagnostic run
+delivered 9,223 four-shade images with zero Core CRC failures. Three
+brief WebSocket send interruptions recovered automatically. The D1
+reported no terminal capture error in that run. Capture and ingestion
+with the browser closed, screen lock with the host awake, and host
+sleep still need separate tests. The original dmdext receiver was
+unavailable during the Core test.
+
 ## Build and verify
 
 ```sh
@@ -39,3 +74,55 @@ Current image explicitly selects WIFI_OFF and logs `WS RADIO_OFF_START wifiMode=
 ## Host-controlled isolation sequence
 
 Current image starts radio OFF and requires serial `w` after at least eight valid grayscale images to start Wi-Fi; `c` connects WebSockets only when associated; `s` permits image transmission only when WebSockets ready. Accepted/rejected commands are logged. `scripts/live_partition_stages.py` observes 60 seconds per stage (OFF, associated, connected idle, streaming), with readiness waits bounded to 30 seconds and initial signal/alignment to 45 seconds. Stops on first validation fault or fatal, saves raw evidence, drains serial and finishes relay OFF. This supersedes automatic radio enabling in the prior trial.
+
+## Two-board live mirror
+
+| Signal | D1 capture | D2 Wi-Fi forwarder |
+| --- | --- | --- |
+| SPI clock | GPIO18 out | GPIO18 in |
+| SPI data | GPIO23 out | GPIO23 in |
+| SPI chip select | GPIO21 out | GPIO21 in |
+| READY | GPIO19 in | GPIO19 out |
+| Ground | GND | GND |
+
+Connect with the boards unpowered. The inter-board link uses a common ground
+and separate power supplies. D1 takes level-shifted J603 inputs on GPIO22
+(DCLK), GPIO25 (RCLK), GPIO26 (RD), and GPIO13 (SDATA), with its local
+GPIO27 to GPIO32 jumper. On the link, D1 uses SPI3 mode 3 at 4 MHz and
+asserts chip select at least 3 µs before clocking. The 1,036-byte transfers
+carry both shade planes, a sequence number, a capture epoch, and CRC.
+D2 forwards the planes with the existing gray2Planes WebSocket protocol.
+
+Build `d1_dmd_spi_capture_120us` for D1 and
+`d2_dmd_spi_forward_ws_timeout` for D2. The D1 variant sets a 120 µs
+capture handover deadline. The D2 variant allows up to 1.2 seconds per
+binary send and logs writes taking at least 100 ms. Put the Wi-Fi and
+bridge settings in the ignored local configuration header documented above.
+
+The 4 MHz synthetic link passed 1,024 of 1,024 packets. During the live
+D2 timeout retest, Core stayed connected for 10 minutes and all 45 slow
+writes completed in 108–400 ms. D2 reported zero SPI CRC, length, or
+sequence errors, 261 send-queue drops, and 47 stale-frame discards.
+The underlying network stalls and occasional D1 startup handover failures
+remain open.
+
+## Single-D1 milestone
+
+Build `d1_dmd_mirror_120us_ws1200` to capture J603 and send directly to the
+existing Core bridge over Wi-Fi from one ESP32. This profile uses the
+120 µs capture handover deadline and the 1.2-second WebSocket write timeout.
+The two-board profiles above remain available for rollback.
+
+In a live run that included gameplay, Core averaged about 40 images/s over
+9 minutes 42 seconds after a deliberate Core statistics reset. There were
+no unplanned Core reconnects, Core CRC failures, or D1 capture errors. D1
+completed all 49 slow writes in 112–379 ms, recorded 318 queue drops and
+55 stale-frame discards, and logged a maximum DMA reopen time of 96 µs.
+
+In three cabinet power cycles, the relay was off for 16 seconds each time
+and D1 stayed USB-powered. Core showed fresh frames 0.54 s and 2.97 s after
+the first two relay-on commands. On the third start, D1 acquired 31
+refreshes and then exceeded the 120 µs deadline at chip-select reopen.
+Core received no fresh frame within 30 s. This verifies live single-board
+operation and records an unresolved J603 restart failure. Cabinet-powered
+D1 cold boots remain to be qualified.
