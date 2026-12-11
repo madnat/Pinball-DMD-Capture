@@ -8,7 +8,7 @@ output { color: #ffbc74; }
 label { display: block; margin: 1.25rem 0 .45rem; }
 select { display: block; max-width: 100%; padding: .55rem; font: inherit; }
 figure { margin: 1.5rem 0; }
-canvas { display: block; width: 100%; background: #14110e; image-rendering: pixelated; border: 1px solid #55412f; border-radius: .35rem; }
+canvas { display: block; width: 100%; background: #100805; border: 1px solid #55412f; border-radius: .35rem; }
 figcaption { margin-top: .55rem; color: #b9babd; }
 dl { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem 1rem; margin-top: 0; }
 dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
