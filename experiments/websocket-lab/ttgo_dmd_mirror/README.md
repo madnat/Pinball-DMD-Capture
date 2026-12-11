@@ -74,3 +74,34 @@ Current image explicitly selects WIFI_OFF and logs `WS RADIO_OFF_START wifiMode=
 ## Host-controlled isolation sequence
 
 Current image starts radio OFF and requires serial `w` after at least eight valid grayscale images to start Wi-Fi; `c` connects WebSockets only when associated; `s` permits image transmission only when WebSockets ready. Accepted/rejected commands are logged. `scripts/live_partition_stages.py` observes 60 seconds per stage (OFF, associated, connected idle, streaming), with readiness waits bounded to 30 seconds and initial signal/alignment to 45 seconds. Stops on first validation fault or fatal, saves raw evidence, drains serial and finishes relay OFF. This supersedes automatic radio enabling in the prior trial.
+
+## Two-board live mirror
+
+| Signal | D1 capture | D2 Wi-Fi forwarder |
+| --- | --- | --- |
+| SPI clock | GPIO18 out | GPIO18 in |
+| SPI data | GPIO23 out | GPIO23 in |
+| SPI chip select | GPIO21 out | GPIO21 in |
+| READY | GPIO19 in | GPIO19 out |
+| Ground | GND | GND |
+
+Connect with the boards unpowered. The inter-board link uses a common ground
+and separate power supplies. D1 takes level-shifted J603 inputs on GPIO22
+(DCLK), GPIO25 (RCLK), GPIO26 (RD), and GPIO13 (SDATA), with its local
+GPIO27 to GPIO32 jumper. On the link, D1 uses SPI3 mode 3 at 4 MHz and
+asserts chip select at least 3 µs before clocking. The 1,036-byte transfers
+carry both shade planes, a sequence number, a capture epoch, and CRC.
+D2 forwards the planes with the existing gray2Planes WebSocket protocol.
+
+Build `d1_dmd_spi_capture_120us` for D1 and
+`d2_dmd_spi_forward_ws_timeout` for D2. The D1 variant sets a 120 µs
+capture handover deadline. The D2 variant allows up to 1.2 seconds per
+binary send and logs writes taking at least 100 ms. Put the Wi-Fi and
+bridge settings in the ignored local configuration header documented above.
+
+The 4 MHz synthetic link passed 1,024 of 1,024 packets. During the live
+D2 timeout retest, Core stayed connected for 10 minutes and all 45 slow
+writes completed in 108–400 ms. D2 reported zero SPI CRC, length, or
+sequence errors, 261 send-queue drops, and 47 stale-frame discards.
+The underlying network stalls and occasional D1 startup handover failures
+remain open.

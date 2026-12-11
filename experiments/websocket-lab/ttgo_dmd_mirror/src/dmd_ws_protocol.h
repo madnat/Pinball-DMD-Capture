@@ -26,9 +26,7 @@ inline uint64_t acquisitionTime(uint64_t nowUs, uint32_t capturedUs) {
     return nowUs - uint32_t(uint32_t(nowUs) - capturedUs);
 }
 
-inline void gray2(uint8_t (&out)[frameBytes], const uint8_t *pixels, uint32_t timestampMs) {
-    memcpy(out, frameCommand, sizeof(frameCommand));
-    putU32(out + sizeof(frameCommand), timestampMs);
+inline void gray2Planes(uint8_t *out, const uint8_t *pixels) {
     for (unsigned i = 0; i < planeBytes; ++i) {
         uint8_t low = 0, high = 0;
         for (unsigned bit = 0; bit < 8; ++bit) {
@@ -36,8 +34,18 @@ inline void gray2(uint8_t (&out)[frameBytes], const uint8_t *pixels, uint32_t ti
             low |= (shade & 1u) << bit;
             high |= ((shade >> 1) & 1u) << bit;
         }
-        out[frameHeaderBytes + i] = low;
-        out[frameHeaderBytes + planeBytes + i] = high;
+        out[i] = low;
+        out[planeBytes + i] = high;
     }
+}
+
+inline void frameHeader(uint8_t (&out)[frameBytes], uint32_t timestampMs) {
+    memcpy(out, frameCommand, sizeof(frameCommand));
+    putU32(out + sizeof(frameCommand), timestampMs);
+}
+
+inline void gray2(uint8_t (&out)[frameBytes], const uint8_t *pixels, uint32_t timestampMs) {
+    frameHeader(out, timestampMs);
+    gray2Planes(out + frameHeaderBytes, pixels);
 }
 }

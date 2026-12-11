@@ -73,7 +73,8 @@ static StreamGate wsStreamGate, wsCaptureGate;
 static std::atomic<bool> wsNetworkRequested{false}, wsConnectRequested{false}, wsTransmitRequested{false};
 static std::atomic<unsigned> wsCaptureStable{0};
 static std::atomic<uint32_t> wsGateCount{0}, wsGateSuppressed{0};
-static void wsOffer(const uint8_t *pixels, uint32_t capturedUs, uint32_t epoch) {
+static void wsOffer(const uint8_t *pixels, uint32_t capturedUs, uint32_t epoch,
+                    const uint8_t *packedPlanes = nullptr) {
 #ifdef DMD_WS_PHASE_DIAG
     if (!wsFramesEnabled.load()) return;
 #endif
@@ -90,7 +91,13 @@ static void wsOffer(const uint8_t *pixels, uint32_t capturedUs, uint32_t epoch) 
     WsFrame frame;
     frame.connection = connection;
     frame.acquiredUs = dmd_ws::acquisitionTime(esp_timer_get_time(), capturedUs);
-    dmd_ws::gray2(frame.bytes, pixels, uint32_t(frame.acquiredUs / 1000));
+    const uint32_t timestampMs = uint32_t(frame.acquiredUs / 1000);
+    if (packedPlanes) {
+        dmd_ws::frameHeader(frame.bytes, timestampMs);
+        memcpy(frame.bytes + dmd_ws::frameHeaderBytes, packedPlanes, 2 * dmd_ws::planeBytes);
+    } else {
+        dmd_ws::gray2(frame.bytes, pixels, timestampMs);
+    }
     if (xQueueSend(wsQueue, &frame, 0) != pdTRUE) ++wsQueueDrops;
 }
 
@@ -106,8 +113,22 @@ static void wsEvent(void *, esp_event_base_t, int32_t event, void *) {
 }
 
 static bool wsSend(esp_websocket_client_handle_t client, const uint8_t *data, int length) {
+#ifdef DMD_WS_WRITE_TIMEOUT_MS
+    const uint32_t start = millis();
+    const int written = esp_websocket_client_send_bin(
+        client, reinterpret_cast<const char *>(data), length,
+        pdMS_TO_TICKS(DMD_WS_WRITE_TIMEOUT_MS));
+    const uint32_t elapsed = millis() - start;
+    if (written != length || elapsed >= 100) {
+        Serial.printf("WS WRITE bytes=%d expected=%d elapsedMs=%u wifi=%u\n",
+                      written, length, unsigned(elapsed),
+                      unsigned(WiFi.status() == WL_CONNECTED));
+    }
+    return written == length;
+#else
     return esp_websocket_client_send_bin(client, reinterpret_cast<const char *>(data), length,
                                          pdMS_TO_TICKS(100)) == length;
+#endif
 }
 
 static void wsTask(void *) {
