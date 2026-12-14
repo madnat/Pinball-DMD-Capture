@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .dashboard import snapshot
+from . import boot_log
 
 from .ingest import STALE_SECONDS
 from .raw_preview import PREVIEW_HEADER, RAW_PREVIEW, RawPreview
@@ -30,10 +31,12 @@ async def receive(socket, timeout, limit=MAX_RECORD):
 
 def create_app(devices=None):
     app = FastAPI(title="Pinball Connect Core")
+    database = os.getenv("PINBALL_CONNECT_DB") if devices is None else None
     if devices is None:
         path = os.getenv("PINBALL_CONNECT_DEVICES_FILE")
         devices = load_devices(os.getenv("PINBALL_CONNECT_DB", ":memory:"), Path(path) if path else None)
 
+    boot_log.mount(app, devices, database)
     assets = Path(__file__).with_name("static")
     app.mount("/assets", StaticFiles(directory=assets), name="dashboard-assets")
 

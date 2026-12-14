@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <cstring>
+#include "boot_log.h"
 #include "driver/spi_slave.h"
 #ifdef DMD_SPI_ISR_TIMING
 #include "esp_intr_alloc.h"
@@ -133,7 +134,14 @@ uint32_t crc32(const uint8_t *data, size_t length) {
 }
 [[noreturn]] void fatal(const char *what, esp_err_t err=ESP_OK) {
     GPIO.out_w1ts=1u<<PIN_CS_OUT;
+#ifdef DMD_BOOT_LOG
+    bootlog::record(BootEvent::CaptureStopped, unsigned(err), what);
+    bootlog::checkpoint();
+#endif
     while(true) {
+#ifdef DMD_BOOT_LOG
+        if (Serial.read() == 'l') bootlog::print();
+#endif
         Serial.printf("V4c STOP: %s (%s)\n",what,esp_err_to_name(err));
         Serial.flush();delay(2000);
     }
@@ -599,6 +607,9 @@ void setup() {
     Serial.begin(115200);
 #endif
     delay(500);
+#ifdef DMD_BOOT_LOG
+    bootlog::begin();
+#endif
     Serial.println("TTGO DMD MIRROR: receiver target dmdext 2.5.1 SNAPSHOT r21; LCD rendering OFF");
     stage("01 setup entered; Serial ready; build V4c startup trace");
 #ifdef DMD_STARTUP_GPIO
@@ -724,6 +735,9 @@ void setup() {
     if(xTaskCreatePinnedToCore(worker,"dmd-check",4096,nullptr,workerPriority,nullptr,0)!=pdPASS)
         fatal("Worker task creation");
 #ifdef DMD_WS_EXPORT
+#ifdef DMD_BOOT_LOG
+    bootlog::record(BootEvent::CaptureHardwareReady);
+#endif
     wsInit();
 #endif
     stage("12 worker creation returned; setup complete");

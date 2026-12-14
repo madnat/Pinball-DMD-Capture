@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import struct
+import urllib.request
 from pathlib import Path
 from uuid import UUID
 
@@ -30,6 +31,15 @@ def preview_planes(packet):
     )
 
 
+def upload_history(device, token, packet):
+    request = urllib.request.Request(
+        f"http://127.0.0.1:8000/api/v1/devices/{UUID(device)}/boots",
+        data=packet, headers={"Authorization": f"Bearer {token}",
+                              "Content-Type": "application/octet-stream"})
+    with urllib.request.urlopen(request, timeout=3) as response:
+        print("Core accepted boot history:", json.load(response)["boots"], flush=True)
+
+
 async def run(bind, devices_path):
     (device, settings), = json.loads(devices_path.read_text()).items()
 
@@ -50,6 +60,10 @@ async def run(bind, devices_path):
                 return
             print(f"Mirror connected from {socket.remote_address}", flush=True)
             async for packet in socket:
+                if isinstance(packet, bytes) and packet.startswith(struct.pack("<I", 0x444D4401)):
+                    # Await Core before consuming queued images, including on reconnect.
+                    await asyncio.to_thread(upload_history, device, settings["token"], packet)
+                    continue
                 if isinstance(packet, str) and packet.startswith("D1 STATUS ") and len(packet) < 256:
                     print(f"{socket.remote_address}: {packet!r}", flush=True)
                     continue

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pinball Connect</title>
-  <link rel="stylesheet" href="/assets/dashboard.css?v=dmd-dots">
-  <script src="/assets/dashboard.js?v=dmd-dots" defer></script>
+  <link rel="stylesheet" href="/assets/dashboard.css?v=boot5">
+  <script src="/assets/dashboard.js?v=boot5" defer></script>
 </head>
 <body>
   <main>
@@ -16,6 +16,10 @@
       <canvas id="dmd" width="768" height="192" aria-label="Live 128 by 32 DMD preview"></canvas>
       <figcaption id="preview-state">No device selected</figcaption>
     </figure>
+    <section id="startup" aria-labelledby="boot-heading">
+      <header><h2 id="boot-heading">D1 boot history</h2><small id="boot-time"></small></header>
+      <div id="boots">Waiting for a boot log</div>
+    </section>
     <h2>Device diagnostics</h2>
     <dl id="diagnostics"></dl>
   </main>

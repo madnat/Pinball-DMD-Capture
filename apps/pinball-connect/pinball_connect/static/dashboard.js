@@ -133,3 +133,64 @@ device.addEventListener("change", () => {
   clearPreview("Waiting for selected device");
 });
 poll();
+
+const boots = document.querySelector("#boots");
+const received = document.querySelector("#boot-time");
+let lastHistory = "";
+function showBoots(history) {
+  const key = device.value + history.received;
+  if (lastHistory === key) return;
+  const opened = new Map(Array.from(boots.querySelectorAll("details"), row => [row.dataset.id, row.open]));
+  boots.replaceChildren();
+  received.textContent = history.received ? "Received " + new Date(history.received).toLocaleString() : "";
+  if (!history.boots.length) boots.textContent = "Waiting for a boot log";
+  for (const [index, boot] of history.boots.entries()) {
+    const row = document.createElement("details");
+    row.dataset.id = String(boot.id);
+    row.open = opened.get(row.dataset.id) ?? (index === 0);
+    const summary = document.createElement("summary");
+    const events = Object.entries(boot.events).sort((a,b) => a[1].ms - b[1].ms);
+    const stopped = boot.events["Capture stopped"];
+    const reset = boot.events.Reset.detail;
+    const state = stopped ? "Stopped · " + stopped.detail : events.at(-1)[0];
+    summary.textContent = "Boot " + boot.id + " · " + reset + " · " + state;
+    if (stopped || /brownout|panic|watchdog/i.test(reset)) summary.className = "fault";
+    const list = document.createElement("ol");
+    for (const [name, event] of events) {
+      const item = document.createElement("li");
+      const time = document.createElement("span");
+      time.textContent = event.ms + " ms";
+      const extra = event.detail ? " · " + event.detail : "";
+      item.append(time, name + extra + (event.value ? " (" + event.value + ")" : ""));
+      list.append(item);
+    }
+    row.append(summary, list);
+    boots.append(row);
+  }
+  lastHistory = key;
+}
+
+async function pollBoots() {
+  const uid = device.value;
+  if (uid) {
+    try {
+      const response = await fetch("/api/v1/devices/" + encodeURIComponent(uid) + "/boots",
+        {cache: "no-store", signal: AbortSignal.timeout(3000)});
+      if (!response.ok) throw new Error();
+      const history = await response.json();
+      if (device.value === uid) showBoots(history);
+    } catch {
+      if (device.value === uid) {
+        lastHistory = "";
+        received.textContent = "Offline · last known log";
+      }
+    }
+  }
+  setTimeout(pollBoots, 1500);
+}
+device.addEventListener("change", () => {
+  lastHistory = "";
+  boots.textContent = "Waiting for a boot log";
+  received.textContent = "";
+});
+pollBoots();

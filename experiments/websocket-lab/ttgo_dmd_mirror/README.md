@@ -13,6 +13,36 @@ with DCLK on GPIO22 and LCD rendering disabled. The remaining DMD
 connections match the TTGO wiring above. `d1_dmd_mirror_diag` also sends
 bench status on connection and at a terminal capture error.
 
+`d1_dmd_mirror_watchdog` adds WebSocket Ping/Pong and a reconnect
+watchdog. The startup grace period for Wi-Fi association is up to
+15 seconds. Once Wi-Fi first associates, or that grace period expires,
+three continuous seconds without a ready WebSocket trigger a software
+restart. The sender retries the link before that deadline. A terminal
+capture fault on a healthy WebSocket still reports its reason without
+triggering the link watchdog.
+
+The watchdog build keeps boot, Wi-Fi, WebSocket and first J603 capture
+milestones in retained RAM. It saves them to a bounded NVS history on
+the next boot, or after a terminal capture stop has closed CS and
+detached RCLK. The last watchdog and capture-stop records have
+separate slots. With the cabinet off and the D1 powered by USB, send
+`l` at 115200 baud to read the recent and preserved records. This
+command reads the cached history and does not write flash.
+
+`d1_dmd_mirror_capture_watchdog` also recovers from a terminal DMA
+failure. It closes CS and detaches the capture interrupt, persists the
+stop reason, and allows up to two automatic whole-board restarts per
+power-on. The budget survives software resets, including link
+watchdog resets. A failed flash save or exhausted budget leaves the
+capture stopped so the available diagnostics can be retrieved. The
+100 µs DMA deadline is unchanged.
+
+Bench-test the watchdog by closing the active socket briefly and
+checking for a reconnect without a restart. Then stop the listener
+for more than three seconds, check the restart on USB serial, and
+restore the listener to verify a fresh connection. Repeat with the
+dashboard closed to confirm it has no role in link recovery.
+
 For a Core bench preview, point the mirror's local `DMD_WS_URL` at
 `ws://<bench-host-lan-ip>:8765/dmd`. Start a local Core instance with one
 provisioned bench device using the Core README on
@@ -126,3 +156,45 @@ refreshes and then exceeded the 120 µs deadline at chip-select reopen.
 Core received no fresh frame within 30 s. This verifies live single-board
 operation and records an unresolved J603 restart failure. Cabinet-powered
 D1 cold boots remain to be qualified.
+
+### D1 five-boot diagnostics
+
+Build with `pio run -e d1_dmd_mirror_boot5`. This profile inherits the
+single-board 120 µs handover and 1200 ms write timeout. Use the updated
+mirror_to_core.py and Core together. After the dimensions handshake, D1
+sends its five-slot history before enabling images. It resends on each
+connection and when a new milestone or terminal capture error occurs.
+The bridge posts these records to Core even if capture never produces
+a frame. Older image-only senders remain supported.
+
+The 884-byte little-endian packet contains schema 0x444D4401 followed by
+five 176-byte traces indexed by boot number modulo five. Each trace has
+schema, boot number, twelve (millisecond, value) uint32 pairs and a
+72-byte stop reason. An absent timestamp is UINT32_MAX. Times are since
+boot. Values include the reset code, Wi-Fi channel, attempt number and
+failed transaction. Each milestone records its first occurrence.
+
+NVS checkpoints cover startup, Wi-Fi start, first WebSocket attempt,
+initial connection before capture, and terminal capture stop. No flash
+writes are scheduled during live capture. Core merges later milestones
+and keeps the latest five traces in its SQLite volume. An abrupt power
+loss can omit events after the last checkpoint if Core did not receive
+them. Resets before logger startup cannot be recorded. The dashboard
+shows the last received log even when the image stream is offline.
+
+### Cabinet USB power test, 14 December 2026
+
+With the five-boot profile and cabinet-fed power-only USB, all three
+Fish Tales starts delivered fresh Core images. The Mac USB cable was
+disconnected. Power remained off for at least 20 seconds between runs.
+
+| Boot | First live image after relay ON confirmation | Images/s over next minute |
+| --- | ---: | ---: |
+| 889 | 3.67 s | 40.70 |
+| 890 | 3.66 s | 39.51 |
+| 891 | 3.94 s | 40.71 |
+
+All 180 one-second checks showed advancing live frames. Core recorded
+no CRC errors, frame gaps or queue overflows. Each boot reported reset
+code 7 (other watchdog). No rail measurements were taken. The cause of
+the reset code and the earlier intermittent startup failure remain open.

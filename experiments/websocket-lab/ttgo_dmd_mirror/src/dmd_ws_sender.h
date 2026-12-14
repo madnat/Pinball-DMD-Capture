@@ -2,6 +2,7 @@
 #include <atomic>
 #include <WiFi.h>
 #include "esp_timer.h"
+#include "esp_system.h"
 #include "esp_websocket_client.h"
 #include "dmd_ws_protocol.h"
 #include "stream_gate.h"
@@ -104,9 +105,54 @@ static void wsOffer(const uint8_t *pixels, uint32_t capturedUs, uint32_t epoch,
 enum class WsLink { Connecting, Connected, Closed };
 static std::atomic<WsLink> wsLink{WsLink::Closed};
 
+#ifdef DMD_BOOT_LOG
+static std::atomic<bool> wsAssociatedOnce{false};
+#endif
+#ifdef DMD_WS_LINK_WATCHDOG
+static constexpr uint32_t wsReconnectDelayMs = 500;
+static constexpr uint32_t wsAssociationGraceMs = 15000;
+static constexpr uint32_t wsOfflineLimitMs = 3000;
+
+#ifdef DMD_CAPTURE_WATCHDOG
+static std::atomic<bool> captureRecoveryInProgress{false};
+static std::atomic<uint32_t> wsCaptureRetries{0};
+#endif
+
+static void wsWatchdogTask(void *) {
+    const uint32_t started = millis();
+    uint32_t offlineSince = started;
+    bool tracking = false;
+    for (;;) {
+        const uint32_t now = millis();
+        if (wsReady.load()
+#ifdef DMD_CAPTURE_WATCHDOG
+            || captureRecoveryInProgress.load()
+#endif
+        ) {
+            tracking = false;
+        } else if (tracking) {
+            if (now - offlineSince >= wsOfflineLimitMs) {
+                bootlog::record(BootEvent::WatchdogRestart, now - offlineSince);
+                Serial.println("WS WATCHDOG restarting after 3000 ms without a ready WebSocket");
+                esp_restart();
+            }
+        } else if (wsAssociatedOnce.load() || now - started >= wsAssociationGraceMs) {
+            offlineSince = now;
+            tracking = true;
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+#else
+static constexpr uint32_t wsReconnectDelayMs = 2000;
+#endif
+
 static void wsEvent(void *, esp_event_base_t, int32_t event, void *) {
     if (event == WEBSOCKET_EVENT_CONNECTED) wsLink.store(WsLink::Connected);
     if (event == WEBSOCKET_EVENT_DISCONNECTED || event == WEBSOCKET_EVENT_CLOSED) {
+#ifdef DMD_BOOT_LOG
+        if (wsReady.load()) bootlog::record(BootEvent::WebSocketLost);
+#endif
         wsReady.store(0);
         wsLink.store(WsLink::Closed);
     }
@@ -152,6 +198,10 @@ static void wsTask(void *) {
     config.buffer_size = 2048;
     config.task_prio = 1;
     config.task_stack = 4096;
+#ifdef DMD_WS_LINK_WATCHDOG
+    config.ping_interval_sec = 1;
+    config.pingpong_timeout_sec = 2;
+#endif
 
 #ifdef DMD_POWER_COMPARE
     // Select once while J603 is off. All modes retain the same image/tasks/queues.
@@ -193,6 +243,12 @@ static void wsTask(void *) {
     bool radioEnabled = radioEnabledAtBoot;
 #endif
     if (radioEnabled && wsConfigured) {
+#ifdef DMD_BOOT_LOG
+        bootlog::record(BootEvent::WifiBegin);
+#ifdef DMD_BOOT_UPLOAD
+        bootlog::checkpoint();
+#endif
+#endif
         WiFi.persistent(false);
         WiFi.mode(WIFI_STA);
         WiFi.setAutoReconnect(true);
@@ -208,11 +264,17 @@ static void wsTask(void *) {
     uint32_t statusConnection = 0;
     const char *reportedStop = nullptr;
 #endif
-    uint32_t lastAttempt = millis() - 2000, lastWifi = millis(), lastReport = millis();
+    uint32_t lastAttempt = millis() - wsReconnectDelayMs, lastWifi = millis(), lastReport = millis();
     for (;;) {
         const uint32_t now = millis();
         if (Serial.available()) {
             const char command = Serial.read();
+#ifdef DMD_BOOT_LOG
+            if (command == 'l') {
+                bootlog::print();
+                continue;
+            }
+#endif
             bool accepted = false;
             if (command == 'w' && !wsNetworkRequested.load() && wsCaptureStable.load() >= 8) {
                 wsNetworkRequested.store(true); accepted = true;
@@ -225,6 +287,9 @@ static void wsTask(void *) {
                 Serial.printf("WS CONTROL command=%c accepted=%u us=%lu\n",command,unsigned(accepted),(unsigned long)micros());
         }
         if (!radioEnabled && wsNetworkRequested.load() && wsConfigured) {
+#ifdef DMD_BOOT_LOG
+            bootlog::record(BootEvent::WifiBegin);
+#endif
             Serial.printf("WS RADIO_ENABLE us=%lu trigger=host_after_off_baseline\n", (unsigned long)micros());
             WiFi.persistent(false);
             WiFi.mode(WIFI_STA);
@@ -233,6 +298,12 @@ static void wsTask(void *) {
             radioEnabled = true;
         }
         const bool wifi = radioEnabled && wsConfigured && WiFi.status() == WL_CONNECTED;
+#ifdef DMD_BOOT_LOG
+        if (wifi && !wsAssociatedOnce.load()) {
+            bootlog::record(BootEvent::WifiHasIp, WiFi.channel());
+            wsAssociatedOnce.store(true);
+        }
+#endif
 #ifdef DMD_WS_PHASE_DIAG
         const auto phase = wsPhase.load();
         const bool active = wifi && wsCaptureActive();
@@ -277,7 +348,7 @@ static void wsTask(void *) {
             lastWifi = now;
             WiFi.reconnect();
         }
-        if (DMD_WS_CLIENT_ENABLED && wsConnectRequested.load() && wifi && !client && uint32_t(millis() - lastAttempt) >= 2000
+        if (DMD_WS_CLIENT_ENABLED && wsConnectRequested.load() && wifi && !client && uint32_t(millis() - lastAttempt) >= wsReconnectDelayMs
 #ifdef DMD_WS_PHASE_DIAG
             && clientRequested
 #ifndef DMD_POWER_COMPARE
@@ -287,6 +358,12 @@ static void wsTask(void *) {
         ) {
             lastAttempt = millis();
             ++attempts;
+#ifdef DMD_BOOT_LOG
+            bootlog::record(BootEvent::WebSocketAttempt, attempts);
+#ifdef DMD_BOOT_UPLOAD
+            if (attempts == 1) bootlog::checkpoint();
+#endif
+#endif
             wsLink.store(WsLink::Connecting);
             client = esp_websocket_client_init(&config);
             if (!client ||
@@ -298,8 +375,30 @@ static void wsTask(void *) {
                 wsLink.store(WsLink::Closed);
             }
         }
+#ifdef DMD_BOOT_UPLOAD
+        static uint32_t uploaded = 0;
+        auto sendHistory = [&]() {
+            static bootlog::History packet;
+            const uint32_t version = bootlog::snapshot(packet);
+            if (!wsSend(client, reinterpret_cast<uint8_t *>(&packet), sizeof(packet))) return false;
+            uploaded = version;
+            return true;
+        };
+#endif
         if (client && wsLink.load() == WsLink::Connected && !wsReady.load()) {
             if (wsSend(client, dimensions, sizeof(dimensions)) && wsLink.load() == WsLink::Connected) {
+#ifdef DMD_BOOT_LOG
+                bootlog::record(BootEvent::WebSocketReady, connections + 1);
+#endif
+#ifdef DMD_BOOT_UPLOAD
+                // First association precedes the capture gate. Never write NVS
+                // on a reconnect during active acquisition.
+                if (!connections) bootlog::checkpoint();
+                if (!sendHistory() || wsLink.load() != WsLink::Connected) {
+                    wsLink.store(WsLink::Closed);
+                    continue;
+                }
+#endif
                 wsReady.store(++connections);
 #ifdef DMD_WS_PHASE_DIAG
                 phaseChange(WsPhase::Idle);
@@ -310,19 +409,34 @@ static void wsTask(void *) {
             }
         }
         const uint32_t ready = wsReady.load();
+#ifdef DMD_BOOT_UPLOAD
+        if (ready && client && uploaded != bootlog::revision.load() && !sendHistory()) {
+            wsReady.store(0);
+            wsLink.store(WsLink::Closed);
+            continue;
+        }
+#endif
 #ifdef DMD_WS_STOP_DIAG
         const char *stop = wsStopReason.load(std::memory_order_acquire);
         if (client && ready && (ready != statusConnection || stop != reportedStop)) {
             char status[256];
             const int length = snprintf(status, sizeof(status),
-                "D1 STATUS capture=%s reason=%s sent=%lu send_drops=%lu "
-                "transaction=%lu handover_cycles=%lu cycles_per_us=%lu callback_seen=%u",
+                "D1 STATUS capture=%s reason=%s sent=%lu send_drops=%lu reset_reason=%d "
+                "transaction=%lu handover_cycles=%lu cycles_per_us=%lu callback_seen=%u"
+#ifdef DMD_CAPTURE_WATCHDOG
+                " capture_retries=%lu"
+#endif
+                ,
                 stop ? "stopped" : "no_terminal_error", stop ? stop : "-",
-                (unsigned long)sent, (unsigned long)sendDrops,
+                (unsigned long)sent, (unsigned long)sendDrops, int(esp_reset_reason()),
                 (unsigned long)(stop ? wsStopTransaction : 0),
                 (unsigned long)(stop ? wsStopHandoverCycles : 0),
                 (unsigned long)(stop ? wsStopCyclesPerUs : 0),
-                unsigned(stop && wsStopCallbackSeen));
+                unsigned(stop && wsStopCallbackSeen)
+#ifdef DMD_CAPTURE_WATCHDOG
+                , (unsigned long)wsCaptureRetries.load()
+#endif
+                );
             if (length > 0 && size_t(length) < sizeof(status) &&
                 esp_websocket_client_send_text(client, status, length, pdMS_TO_TICKS(100)) == length) {
                 statusConnection = ready;
@@ -350,6 +464,9 @@ static void wsTask(void *) {
                 ++staleDrops;
             } else if (!wsSend(client, frame.bytes, sizeof(frame.bytes))) {
                 ++sendDrops;
+#ifdef DMD_BOOT_LOG
+                bootlog::record(BootEvent::WebSocketLost, sendDrops);
+#endif
                 wsReady.store(0);
                 wsLink.store(WsLink::Closed);
             } else {
@@ -371,6 +488,9 @@ static void wsTask(void *) {
 }
 
 static void wsInit() {
+#ifdef DMD_CAPTURE_WATCHDOG
+    wsCaptureRetries.store(bootlog::captureRetries.used);
+#endif
     WiFi.persistent(false);
     WiFi.mode(WIFI_OFF);
 #ifdef DMD_WS_BEFORE_CAPTURE
@@ -387,8 +507,13 @@ static void wsInit() {
     Serial.println("WS PHASE us=0 phase=WIFI_ONLY; c=start client, s=enable frames");
 #endif
     wsQueue = xQueueCreate(wsQueueDepth, sizeof(WsFrame));
-    if (!wsQueue || xTaskCreatePinnedToCore(wsTask, "dmd-websocket", 5120, nullptr, 1, nullptr, 0) != pdPASS)
+    if (!wsQueue || xTaskCreatePinnedToCore(wsTask, "dmd-websocket", 8192, nullptr, 1, nullptr, 0) != pdPASS)
         fatal("WebSocket queue/task allocation");
+#ifdef DMD_WS_LINK_WATCHDOG
+    if (wsConfigured && DMD_WS_CLIENT_ENABLED &&
+        xTaskCreatePinnedToCore(wsWatchdogTask, "dmd-ws-watchdog", 2048, nullptr, 1, nullptr, 0) != pdPASS)
+        fatal("WebSocket watchdog task allocation");
+#endif
     Serial.printf("WS CONFIG url=%s ssid=%s queue=%u maxAgeMs=%u\n",
                   DMD_WS_URL, DMD_WS_WIFI_SSID, wsQueueDepth, unsigned(wsMaxAgeUs / 1000));
 }
