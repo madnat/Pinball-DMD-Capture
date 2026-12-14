@@ -155,6 +155,9 @@ void loop() {
 #endif
     uint32_t frames=0,candidate=1,phase=0,generation=0;
     bool active=false,pending=false;
+#ifdef DMD_BOOT_LOG
+    bool loggedClock = false, loggedAlignment = false;
+#endif
     spi_slave_transaction_t *current=nullptr,*discarded=nullptr;
     uint32_t discardedGeneration=0;
     Counts previous={},monitor={};snapshot(monitor);
@@ -191,6 +194,12 @@ void loop() {
             vTaskDelay(pdMS_TO_TICKS(5));Counts now={};
             if(!snapshot(now)){fatalReason="Counter read error while waiting";break;}
             const int dr=delta(now.rows,monitor.rows),dd=delta(now.dots,monitor.dots);
+#ifdef DMD_BOOT_LOG
+            if (!loggedClock && dr > 0) {
+                loggedClock = true;
+                bootlog::record(BootEvent::RclkSeen, dr);
+            }
+#endif
 #ifdef DMD_RCLK_QUALIFY
             const uint32_t polled=micros();
             const int marks=delta(now.filtered,monitor.filtered);
@@ -275,6 +284,12 @@ void loop() {
             if(discardState.reclaimed)discardState.disposition="RECLAIMED_REALIGNED";
 #endif
             phase=0;active=true;
+#ifdef DMD_BOOT_LOG
+            if (!loggedAlignment) {
+                loggedAlignment = true;
+                bootlog::record(BootEvent::RdAligned);
+            }
+#endif
             contEmit("ALIGNED",previous.rows,previous.dots,previous.filtered,contMaxAlignment);
             continue;
         }
@@ -449,6 +464,9 @@ void loop() {
 #endif
         b->sequence=++frames;b->endUs=closedUs;
         if(xQueueSend(completedQueue,&b,0)!=pdTRUE){fatalReason="Completed buffer queue full";break;}
+#ifdef DMD_BOOT_LOG
+        if (frames == 1) bootlog::record(BootEvent::FirstFrame, frames);
+#endif
 #ifdef DMD_DESCRIPTOR_TRACE
 #ifdef DMD_DISCARD_COMPARE
         if(discardState.reclaimed)discardState.disposition="RECLAIMED_ACCEPTED";
@@ -463,6 +481,26 @@ void loop() {
 #endif
     GPIO.out_w1ts=1u<<PIN_CS_OUT;detachInterrupt(digitalPinToInterrupt(PIN_RCLK));acquisitionTask=nullptr;
     vTaskPrioritySet(nullptr,saved);contStopped=true;
+#ifdef DMD_CAPTURE_WATCHDOG
+    captureRecoveryInProgress.store(true);
+#endif
+#ifdef DMD_BOOT_LOG
+    bootlog::record(BootEvent::CaptureStopped, handoverFailure.transaction, fatalReason);
+#ifdef DMD_CAPTURE_WATCHDOG
+    const bool stopSaved = bootlog::checkpoint();
+    const bool retryCapture = stopSaved && handoverFailure.transaction &&
+        bootlog::captureRetries.used < bootlog::retryLimit;
+    if (retryCapture) {
+        wsCaptureRetries.store(++bootlog::captureRetries.used);
+    }
+#else
+    bootlog::checkpoint();
+#endif
+#endif
+#ifdef DMD_WS_STOP_DIAG
+    wsReportCaptureStop(fatalReason, handoverFailure.transaction,
+                        handoverFailure.elapsedCycles, cyclesPerUs, handoverFailure.callbackSeen);
+#endif
     portENTER_CRITICAL(&contMux);contSession.enterWait(false);replicaErrors=contSession.errors;contWaiting=true;portEXIT_CRITICAL(&contMux);
 #ifdef DMD_WS_PHASE_DIAG
     Serial.printf("WS FAILURE_PHASE us=%lu phase=%s\n",
@@ -487,4 +525,16 @@ void loop() {
                       (unsigned long)f.generationSample,unsigned(f.callbackSeen));
     }
     contEmit("FATAL",0);Serial.printf("CONT FATAL reason=%s\n",fatalReason);Serial.flush();
+#ifdef DMD_CAPTURE_WATCHDOG
+    if (retryCapture) {
+        Serial.printf("CAPTURE WATCHDOG restarting attempt=%lu/%lu\n",
+            (unsigned long)bootlog::captureRetries.used, (unsigned long)bootlog::retryLimit);
+        delay(800);
+        esp_restart();
+    }
+    if (stopSaved && handoverFailure.transaction) {
+        Serial.println("CAPTURE WATCHDOG retry limit reached");
+    }
+    captureRecoveryInProgress.store(false);
+#endif
 }

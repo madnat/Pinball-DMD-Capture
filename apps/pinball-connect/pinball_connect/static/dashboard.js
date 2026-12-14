@@ -4,12 +4,19 @@ const previewState = document.querySelector("#preview-state");
 const diagnostics = document.querySelector("#diagnostics");
 const canvas = document.querySelector("#dmd");
 const context = canvas.getContext("2d");
-const image = context.createImageData(128, 32);
+const columns = 128;
+const rows = 32;
+const pitch = canvas.width / columns;
+const radius = pitch * 0.37;
+const panelColor = "#100805";
+const dotPalette = ["#28140d", "#88340e", "#cc5011", "#ff781c"];
 let deviceIds = "";
 let request;
+let renderedPixels;
 
 function clearPreview(message) {
-  context.clearRect(0, 0, 128, 32);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  renderedPixels = undefined;
   canvas.removeAttribute("data-device");
   canvas.removeAttribute("data-frame");
   previewState.textContent = message;
@@ -52,17 +59,21 @@ function showDiagnostics(item) {
 function render(frame) {
   const bytes = atob(frame.pixels);
   const raw = frame.format === "wpc-emu-raw-v1";
-  const palette = raw ? frame.palette.map(color => Number.parseInt(color.slice(1), 16)) : [0x14110e, 0xffa93f];
-  for (let i = 0; i < 4096; i++) {
-    const level = raw ? bytes.charCodeAt(i) : (bytes.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1;
-    const color = palette[level];
-    const offset = i * 4;
-    image.data[offset] = color >> 16;
-    image.data[offset + 1] = (color >> 8) & 255;
-    image.data[offset + 2] = color & 255;
-    image.data[offset + 3] = 255;
+  const paths = dotPalette.map(() => new Path2D());
+  for (let i = 0; i < columns * rows; i++) {
+    const level = raw ? bytes.charCodeAt(i) : 3 * ((bytes.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1);
+    const x = (i % columns + 0.5) * pitch;
+    const y = (Math.floor(i / columns) + 0.5) * pitch;
+    paths[level].moveTo(x + radius, y);
+    paths[level].arc(x, y, radius, 0, 2 * Math.PI);
   }
-  context.putImageData(image, 0, 0);
+  context.fillStyle = panelColor;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  for (let level = 0; level < dotPalette.length; level++) {
+    context.fillStyle = dotPalette[level];
+    context.fill(paths[level]);
+  }
+  renderedPixels = frame.pixels;
   canvas.dataset.device = frame.device_uid;
   canvas.dataset.frame = frame.frame_seq;
   previewState.textContent = raw
@@ -89,7 +100,7 @@ async function poll() {
     const frame = raw ? simulator_preview : preview;
     if (frame && frame.device_uid === device.value) {
       const changed = canvas.dataset.device !== frame.device_uid || canvas.dataset.frame !== frame.frame_seq;
-      render(frame);
+      if (changed || renderedPixels !== frame.pixels) render(frame);
       if (changed) {
         const elapsed = performance.now() - started;
         canvas.dispatchEvent(new CustomEvent("dmd-render", {detail: {
@@ -122,3 +133,64 @@ device.addEventListener("change", () => {
   clearPreview("Waiting for selected device");
 });
 poll();
+
+const boots = document.querySelector("#boots");
+const received = document.querySelector("#boot-time");
+let lastHistory = "";
+function showBoots(history) {
+  const key = device.value + history.received;
+  if (lastHistory === key) return;
+  const opened = new Map(Array.from(boots.querySelectorAll("details"), row => [row.dataset.id, row.open]));
+  boots.replaceChildren();
+  received.textContent = history.received ? "Received " + new Date(history.received).toLocaleString() : "";
+  if (!history.boots.length) boots.textContent = "Waiting for a boot log";
+  for (const [index, boot] of history.boots.entries()) {
+    const row = document.createElement("details");
+    row.dataset.id = String(boot.id);
+    row.open = opened.get(row.dataset.id) ?? (index === 0);
+    const summary = document.createElement("summary");
+    const events = Object.entries(boot.events).sort((a,b) => a[1].ms - b[1].ms);
+    const stopped = boot.events["Capture stopped"];
+    const reset = boot.events.Reset.detail;
+    const state = stopped ? "Stopped · " + stopped.detail : events.at(-1)[0];
+    summary.textContent = "Boot " + boot.id + " · " + reset + " · " + state;
+    if (stopped || /brownout|panic|watchdog/i.test(reset)) summary.className = "fault";
+    const list = document.createElement("ol");
+    for (const [name, event] of events) {
+      const item = document.createElement("li");
+      const time = document.createElement("span");
+      time.textContent = event.ms + " ms";
+      const extra = event.detail ? " · " + event.detail : "";
+      item.append(time, name + extra + (event.value ? " (" + event.value + ")" : ""));
+      list.append(item);
+    }
+    row.append(summary, list);
+    boots.append(row);
+  }
+  lastHistory = key;
+}
+
+async function pollBoots() {
+  const uid = device.value;
+  if (uid) {
+    try {
+      const response = await fetch("/api/v1/devices/" + encodeURIComponent(uid) + "/boots",
+        {cache: "no-store", signal: AbortSignal.timeout(3000)});
+      if (!response.ok) throw new Error();
+      const history = await response.json();
+      if (device.value === uid) showBoots(history);
+    } catch {
+      if (device.value === uid) {
+        lastHistory = "";
+        received.textContent = "Offline · last known log";
+      }
+    }
+  }
+  setTimeout(pollBoots, 1500);
+}
+device.addEventListener("change", () => {
+  lastHistory = "";
+  boots.textContent = "Waiting for a boot log";
+  received.textContent = "";
+});
+pollBoots();

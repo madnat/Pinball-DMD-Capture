@@ -214,10 +214,22 @@ async def check_dashboard_groups():
                         await page.wait_for_function(
                             "seq => document.querySelector('#dmd').dataset.frame === seq", arg=str(seq),
                         )
-                        actual = await page.locator("#dmd").evaluate("""canvas =>
-                            Array.from(canvas.getContext('2d').getImageData(0, 0, 128, 32).data)""")
-                        rgb = [(16, 11, 8), (113, 49, 14), (195, 92, 22), (255, 155, 54)]
-                        assert actual == [channel for level in expected for channel in (*rgb[level], 255)]
+                        actual = await page.locator("#dmd").evaluate("""canvas => {
+                            const {width, height} = canvas;
+                            const pitch = width / 128;
+                            const rgba = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+                            return {
+                                centers: Array.from({length: 4096}, (_, i) => {
+                                    const x = (i % 128) * pitch + Math.floor(pitch / 2);
+                                    const y = Math.floor(i / 128) * pitch + Math.floor(pitch / 2);
+                                    return Array.from(rgba.slice(4 * (y * width + x), 4 * (y * width + x) + 4));
+                                }),
+                                gap: Array.from(rgba.slice(0, 4)),
+                            };
+                        }""")
+                        rgb = [(40, 20, 13), (136, 52, 14), (204, 80, 17), (255, 120, 28)]
+                        assert actual["centers"] == [[*rgb[level], 255] for level in expected]
+                        assert actual["gap"] == [16, 8, 5, 255]
 
                 await sender.handshake()
                 await sender.state()

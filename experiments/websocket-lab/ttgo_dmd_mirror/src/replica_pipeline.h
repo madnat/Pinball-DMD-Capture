@@ -22,6 +22,9 @@ struct GreyImage {GreyRecord record;uint8_t values[4096];};
 #ifdef DMD_WS_EXPORT
 #include "dmd_ws_sender.h"
 #endif
+#ifdef DMD_SPI_CAPTURE
+#include "dmd_spi_capture.h"
+#endif
 #if DMD_LCD_RENDER
 struct ReplicaHold {
     uint32_t detectedUs,heldN,heldCRC,lastCompleteUs,firstNewN,drawStartUs,drawEndUs;
@@ -108,6 +111,9 @@ void replicaDecoderTask(void *) {
 #endif
 #ifdef DMD_WS_EXPORT
         wsOffer(image.values,acquiredUs,epoch);
+#endif
+#ifdef DMD_SPI_CAPTURE
+        spiCaptureOffer(image.values, epoch);
 #endif
         // Record every image, including identical CRCs. No UART writes here.
 #ifdef DMD_CONTINUOUS

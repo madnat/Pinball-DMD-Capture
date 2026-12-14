@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <cstring>
+#include "boot_log.h"
 #include "driver/spi_slave.h"
 #ifdef DMD_SPI_ISR_TIMING
 #include "esp_intr_alloc.h"
@@ -22,7 +23,10 @@
 #endif
 
 // Original ESP32 TTGO T-Display. All J603 inputs AFTER level shifters.
-constexpr int PIN_RD=26, PIN_RCLK=25, PIN_DCLK=33, PIN_SDATA=13;
+#ifndef DMD_DCLK_GPIO
+#define DMD_DCLK_GPIO 33
+#endif
+constexpr int PIN_RD=26, PIN_RCLK=25, PIN_DCLK=DMD_DCLK_GPIO, PIN_SDATA=13;
 constexpr int PIN_CS_OUT=27, PIN_CS_IN=32; // Retain local 27 -> 32 jumper.
 constexpr spi_host_device_t HOST=SPI2_HOST;
 constexpr pcnt_unit_t ROW_PCNT=PCNT_UNIT_0, DOT_PCNT=PCNT_UNIT_1,
@@ -39,7 +43,10 @@ constexpr size_t FRAME_BYTES=512, BUFFER_BYTES=576;
 constexpr int BUFFER_COUNT=8;
 constexpr uint32_t TARGET_FRAMES=4096; // About 33.55 s of reception.
 constexpr bool EXPECT_STATIC=false; // Paused-pattern run first.
-constexpr uint32_t HANDOVER_LIMIT_US=100; // Measured quiet interval ~128 us.
+#ifndef DMD_HANDOVER_LIMIT_US
+#define DMD_HANDOVER_LIMIT_US 100
+#endif
+constexpr uint32_t HANDOVER_LIMIT_US=DMD_HANDOVER_LIMIT_US; // Measured quiet interval ~128 us.
 
 struct Buffer {
     spi_slave_transaction_t trans;
@@ -127,7 +134,14 @@ uint32_t crc32(const uint8_t *data, size_t length) {
 }
 [[noreturn]] void fatal(const char *what, esp_err_t err=ESP_OK) {
     GPIO.out_w1ts=1u<<PIN_CS_OUT;
+#ifdef DMD_BOOT_LOG
+    bootlog::record(BootEvent::CaptureStopped, unsigned(err), what);
+    bootlog::checkpoint();
+#endif
     while(true) {
+#ifdef DMD_BOOT_LOG
+        if (Serial.read() == 'l') bootlog::print();
+#endif
         Serial.printf("V4c STOP: %s (%s)\n",what,esp_err_to_name(err));
         Serial.flush();delay(2000);
     }
@@ -593,6 +607,9 @@ void setup() {
     Serial.begin(115200);
 #endif
     delay(500);
+#ifdef DMD_BOOT_LOG
+    bootlog::begin();
+#endif
     Serial.println("TTGO DMD MIRROR: receiver target dmdext 2.5.1 SNAPSHOT r21; LCD rendering OFF");
     stage("01 setup entered; Serial ready; build V4c startup trace");
 #ifdef DMD_STARTUP_GPIO
@@ -629,7 +646,8 @@ void setup() {
         EXPECT_STATIC?"STATIC":"MOVING",(unsigned long)TARGET_FRAMES,
         xPortGetCoreID(),getCpuFrequencyMhz());
 #endif
-    Serial.println("RD=26 RCLK=25 DCLK=33 SDATA=13; jumper 27 -> 32 unchanged.");
+    Serial.printf("RD=%d RCLK=%d DCLK=%d SDATA=%d; jumper %d -> %d unchanged.\n",
+                  PIN_RD, PIN_RCLK, PIN_DCLK, PIN_SDATA, PIN_CS_OUT, PIN_CS_IN);
 #ifdef DMD_STARTUP_GPIO
     startupGpioSnapshot("AFTER_GPIO");
 #endif
@@ -639,6 +657,9 @@ void setup() {
     const uint8_t checkText[]={'1','2','3','4','5','6','7','8','9'};
     if(crc32(checkText,sizeof(checkText))!=0xcbf43926u) fatal("CRC self-check");
 #ifdef DMD_REPLICA
+#ifdef DMD_SPI_CAPTURE
+    spiCaptureInit();
+#endif
     replicaInit();
 #endif
     stage("03 core and CRC self-check passed; testing CS jumper");
@@ -714,6 +735,9 @@ void setup() {
     if(xTaskCreatePinnedToCore(worker,"dmd-check",4096,nullptr,workerPriority,nullptr,0)!=pdPASS)
         fatal("Worker task creation");
 #ifdef DMD_WS_EXPORT
+#ifdef DMD_BOOT_LOG
+    bootlog::record(BootEvent::CaptureHardwareReady);
+#endif
     wsInit();
 #endif
     stage("12 worker creation returned; setup complete");
