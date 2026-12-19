@@ -20,6 +20,10 @@ Agreed reliability-first architecture: original gameplay independent, deadline-c
 
 Agreed lightweight game-independent cabinet firmware and explicit resource headroom. Separate acquisition from product integration; direct WebSocket preferred, MQTT comparison candidate, common binary records and one selected production network stack. No mandatory broker for direct transport. Added NET-01–10 controlled comparison and resource gates; RS-485 independent of either candidate. PC-001/003/005/006 at 0.4, PC-004/007 at 0.3, PC-002 unchanged 0.2, README updated. Architectural baseline approved; wire details, resource thresholds and final transport remain open. No firmware or hardware changes or tests.
 
+## 0.5 — 2026-12-19 — Standalone and connected product architecture (proposed consolidation)
+
+Added PC-008 as current project direction, evidence snapshot and dependency-based forward plan. Establish plug-and-play wired daughterboard for colour display/local mods alongside connected/deluxe Core. Preserve minimal Capture, independent transports and existing evidence/IDs; separately qualify C6 bench/physical trials, real image/CRC compatibility, embedded colourisation, local interface and accessory adapters. Update PC-001/002/003/005/007 and README; PC-004/006 and wire v1.0 unchanged. No firmware, hardware, deployment, merge or test run implied.
+
 ## Next revision (planned)
 
-Review and resolve requirements, review PC-006/007 and their open decisions, confirm first milestone and initial test fixtures, and record any changes before approving a development baseline.
+Reconcile current D1/Core run evidence, execute authorised C6 bench gates, validate colour reference vectors and review standalone interfaces before selecting hardware or claiming compatibility.

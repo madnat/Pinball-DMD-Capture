@@ -1,10 +1,10 @@
 # PC-003 — Technical Architecture & Non-Functional Requirements
 
-**Revision:** 0.4 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.5 | **Date:** 2026-12-19 | **Status:** Draft for review
 
 ## 1. Architecture
 
-Agreed direction: single capture device per cabinet initially; central containerised core independent of the automation platform. Existing MQTT is experimental, not normative. Direct binary WebSockets preferred for acquisition, MQTT comparison candidate; choose by controlled reliability and resource tests. Product integration remains independently selectable (MQTT/REST/WebSocket/webhooks/adapters). No extra hardware purchase is assumed.
+Agreed direction: single game-independent capture device per cabinet, with independently deployable central containerised Core and/or wired local daughterboard. Core is independent of the automation platform and not required for the standalone path; see PC-008. Existing MQTT is experimental, not normative. Direct binary WebSockets preferred for acquisition, MQTT comparison candidate; choose by controlled reliability and resource tests. Product integration remains independently selectable (MQTT/REST/WebSocket/webhooks/adapters). No extra hardware purchase is assumed for the Core-only path; the standalone path requires a qualified local receiver/display or accessory module.
 
 ```mermaid
 flowchart TD
@@ -15,7 +15,10 @@ flowchart TD
   D -->|API, optional MQTT broker or adapters| G[Home Assistant / other adapters]
   B -. Full frames over RS-485 .-> H[Optional independent cabinet modules]
   D -. Optional future events .-> H
+  H --> J[Local colour engine / LCD or RGB display]
+  H -. Local event adapter .-> K[Compatible mod platform]
   H -. Local protected drivers .-> I[Accessory lights / motors / animations]
+  D -. Colour engine adapter .-> L[Browser or network display]
 ```
 
 ## 2. Component responsibilities
@@ -31,6 +34,10 @@ flowchart TD
 | Integration | MQTT states/events, HA discovery, API, optional webhooks | No HA-specific assumptions in core |
 | Presentation | Standalone browser UI, optional live DMD | Rate-limit independently of recognition |
 | Expansion (future) | Receive-only RS-485 broadcast from capture, independent local recognition and accessory effects | Full frames; no Wi-Fi/Core dependency; safe autonomous operation; no factory control interference |
+
+### Downstream colour and accessory paths
+
+The standalone daughterboard consumes the same canonical source evidence through the independently qualified local transport. It owns format-specific colour lookup, rendering and local recognition as required; the network path may use host colour engines/adapters and browser or network display endpoints. Neither modifies Capture's canonical frame semantics. Separate image CRC integrity from project-specific masked/shape lookups, validate source representation and golden output before declaring compatibility. The wired receiver and engine must recover locally after gaps and operate without Core, WAN or Wi-Fi. Mod adapters must translate supported evidence/messages, not directly control factory outputs. PC-008 defines these qualification tracks; PC-007 remains the electrical and local reliability contract.
 
 ## 2a. Independent output paths
 
@@ -128,3 +135,5 @@ Network transport selection (NET-01–10), resource budgets, frame representatio
 0.2 — 2026-12-08 — Central recognition, independent output paths and optional RS-485 expansion.
 0.3 — 2026-12-08 — Reliability hierarchy, buffer isolation and separate acquisition/local/Core latency targets; supersedes 100 ms Core publication proposal.
 0.4 — 2026-12-08 — Minimal firmware, resource selection gates and direct acquisition versus product integration separation.
+
+Revision 0.5 — 2026-12-19 — standalone daughterboard, independent colour/mod paths and reference compatibility; existing NFRs retained.

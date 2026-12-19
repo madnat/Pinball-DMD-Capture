@@ -1,10 +1,10 @@
 # PC-001 — Product Definition & Vision
 
-**Revision:** 0.4 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.5 | **Date:** 2026-12-19 | **Status:** Draft for review
 
 ## 1. Vision
 
-Pinball Connect brings traditional pinball machines into the modern smart home, helping enthusiasts discover more about their games, personalise their machines and create richer entertainment experiences for friends and family. It is local-first, non-invasive, expandable and independent of commercial competitive gaming platforms.
+Pinball Connect brings traditional pinball machines into the modern smart home, helping enthusiasts discover more about their games, personalise their machines and create richer entertainment experiences for friends and family. It is local-first, non-invasive, expandable and independent of commercial competitive gaming platforms. It also enables plug-and-play in-cabinet colour displays and intelligent mods without a dedicated computer, while the connected/deluxe Core installation adds game intelligence and smart-home experiences. See [PC-008](PC-008_Product_Architecture_and_Forward_Plan.md).
 
 ## 2. Audience and positioning
 
@@ -26,10 +26,10 @@ The product is not intended to compete head-to-head with Scorbit or recreate a c
 
 1. Enthusiast-first: enhance ownership and enjoyment.
 2. Entertainment rather than commercial competition.
-3. Smart home integration is central to the experience.
+3. Smart home integration is central to the connected experience, not a dependency of standalone installation.
 4. Automation platform independence: Home Assistant first, not mandatory.
 5. Local-first: no mandatory cloud account, subscription or internet for normal operation.
-6. Container-first: reuse existing computing hardware; dedicated host optional.
+6. Container-first for Core: reuse existing computing hardware; no host required for a standalone cabinet installation.
 7. Open, versioned, documented interfaces.
 8. Non-invasive installation; preserve original machine operation.
 9. Acquisition integrity takes precedence over new features.
@@ -52,22 +52,24 @@ The product is not intended to compete head-to-head with Scorbit or recreate a c
 | Pinball Connect Core | Recognition, sessions, history, events, API and standalone UI | Initial product |
 | Pinball Connect for Home Assistant | Discovery, entities, dashboards and automations | First integration |
 | Pinball Connect Profiles | Game-specific recognition and feature definitions | Initial Fish Tales; extend later |
-| Pinball Connect Expansion | Optional independent local recognition and protected accessory control using the open RS-485 feed; may operate without Connect | Future; reserve architecture now |
-| Pinball Connect Colour | Optional colourised replication | Parallel investigation; not release gate |
+| Pinball Connect Expansion | Independent local recognition and protected compatible accessory integration using the candidate RS-485 feed; operates without Core | Parallel standalone product track |
+| Pinball Connect Colour | Downstream colourisation in Core or independent wired daughterboard; browser, network display and in-cabinet LCD/RGB output | Parallel product track; separate release gates |
 
 Other automation platforms (Apple Home, Google Home, SmartThings, Alexa, Homey, Hubitat, Node-RED) may integrate through suitable adapters or open interfaces. Native compatibility is not promised. Matter is an investigation, not the core protocol.
 
 Out of scope: global rankings, commercial tournament management, mandatory cloud infrastructure, competition-driven monetisation, controlling original factory coils or safety systems, guaranteed recognition of every playfield action from DMD alone.
 
+The plug-and-play and connected/deluxe paths share Capture and may be deployed independently or together. Neither is required to qualify the other. A local daughterboard does not require Wi-Fi, an internet connection or Core. Evaluate an open local mod integration, initially Stumblor Lolly board, subject to protocol and permission checks.
+
 ## 6. First milestone and success
 
-A working Fish Tales experience using existing capture hardware, local game monitoring, a standalone view and Home Assistant integration. Demonstrate reliable machine/session state and selected meaningful events before expanding score extraction and achievements. Anonymous play must work without user intervention. Develop Core and replay simulator first; then adapt capture firmware to the generic data contract with separate regression tests. Preserve the existing experimental Recogniser as a reference.
+A working Fish Tales experience using existing capture hardware, local game monitoring, a standalone view and Home Assistant integration. Demonstrate reliable machine/session state, score and ball in play, then selected meaningful events and achievements. In parallel, qualify portable colour matching and a standalone display/module receiver following PC-008. Anonymous play must work without user intervention. Develop Core and replay simulator first; then adapt capture firmware to the generic data contract with separate regression tests. Preserve the existing experimental Recogniser as a reference.
 
-Success means reliable operation, enjoyable home automations, clear uncertainty when recognition is incomplete, and affordable eight-machine operation demonstrated by testing. No specific hardware capacity or complete recognition coverage has yet been proven for Pinball Connect.
+Success means reliable operation, enjoyable home automations, clear uncertainty when recognition is incomplete, and affordable eight-machine operation demonstrated by testing. No production hardware capacity or complete recognition coverage has yet been established; measured baseline evidence is indexed in PC-008.
 
 ## 7. Open decisions
 
-Working product name and licensing; initial public release scope; profile contribution governance and artwork rights; exact supported host baseline. See PC-002 through PC-007. No monetisation strategy is required at this stage.
+Working product name and licensing; initial public release scope; profile contribution governance and artwork rights; exact supported host baseline. See PC-002 through PC-008. No monetisation strategy is required at this stage.
 
 ## Revision history
 
@@ -77,3 +79,4 @@ Working product name and licensing; initial public release scope; profile contri
 | 0.2 | 2026-12-08 | Agreed central recognition and independent wired expansion direction. |
 | 0.3 | 2026-12-08 | Agreed reliability-first design and differentiated timing expectations. |
 | 0.4 | 2026-12-08 | Agreed minimal firmware, resource headroom and transport-independent acquisition; WebSockets preferred pending tests. |
+| 0.5 | 2026-12-19 | Standalone cabinet and connected paths, colour and mod integration direction; see PC-008. |

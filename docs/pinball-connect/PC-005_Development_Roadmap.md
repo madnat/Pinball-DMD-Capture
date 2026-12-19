@@ -1,10 +1,10 @@
 # PC-005 — Development Roadmap & Validation Strategy
 
-**Revision:** 0.4 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.5 | **Date:** 2026-12-19 | **Status:** Draft for review
 
 ## 1. Starting point and constraints
 
-Fish Tales is the first development target. Prior acquisition investigations established promising frame reconstruction and hashing, with timing sensitivity when network/display workloads compete with acquisition. The latest D1 MQTT Recogniser was reviewed in the reconciliation reports and PC-006 rev 0.1. Preserve that experimental baseline and port its tested recognition logic/templates to Core. It is not the target wire interface. Do not assume full-rate MQTT or WebSocket operation has been proven. Prefer direct WebSockets subject to controlled resource and reliability comparison. Protect existing firmware and experimental branches.
+Fish Tales is the first development target. Prior acquisition investigations established promising frame reconstruction and hashing, with timing sensitivity when network/display workloads compete with acquisition. The latest D1 MQTT Recogniser was reviewed in the reconciliation reports and PC-006 rev 0.1. Preserve that experimental baseline and port its tested recognition logic/templates to Core. It is not the target wire interface. The Core WebSocket/replay reference is implemented; physical full-rate production transport remains subject to qualification. See PC-008 for current repository evidence and reported-but-unreconciled runs. Prefer direct WebSockets subject to controlled resource and reliability comparison. Protect existing firmware and experimental branches.
 
 ## 2. Delivery increments
 
@@ -17,9 +17,13 @@ Fish Tales is the first development target. Prior acquisition investigations est
 | D4 — Game intelligence | Versioned Fish Tales feature catalogue, recognition evidence, discovery book, timeline | Per-feature detection metrics; unsupported features labelled |
 | D5 — Home experience | Home events, collection and TV dashboards, optional player assignment, automation examples | Eight-machine load and home-event acceptance; no mandatory cloud |
 | D6 — Packaging and scale | ARM64/AMD64 images, HA app and Compose, upgrades, backup/restore, documentation | Supported host benchmark; installation and recovery acceptance; twenty-machine exploration |
-| D7 — Extensions | Other profiles/platform adapters, optional colourisation, full-frame RS-485 local accessory expansion (PC-007) | Separate scope, compatibility and safety gates; not core release blockers |
+| D7 — Extensions | Broader profiles and platform adapters; scale standalone display and local accessory capabilities following their independent track | Separate scope, compatibility and safety gates; not core release blockers |
 
 Scalability tests start at D1 and recur throughout; eight-machine capacity is required for a core product release, not necessarily the first live prototype. No dates or effort estimates are committed. Any changes to cabinet firmware require separate review and regression evidence.
+
+### Rev 0.5 forward-plan tracks
+
+[PC-008](PC-008_Product_Architecture_and_Forward_Plan.md) defines gates F0–F8 in addition to (not renumbering) D0–D7 and existing T/NET/V/EXP cases. Immediate work: reconcile source/logs (F0); C6 deterministic and Wi-Fi stress bench (F1); Fish Tales live acquisition and authenticated PC-006 comparison (F2); annotated Core recognition for score, ball, extra ball, lock and multiball, then achievements (F3). Begin colour reference/CRC and rendering fixture work in parallel (F4), followed by wired daughterboard (F5), compatible local mod adapter (F6) and measured cross-platform decoder qualification (F7). Separate standalone and connected product qualification (F8). D1 firmware and earlier experiments remain reference baselines. No multi-machine feature expansion needed before first-game recognition; maintain isolation and replay benchmarks.
 
 ## 3. Simulator and test data
 
@@ -107,7 +111,7 @@ Use a wired host where practical; run eventual multi-device wireless tests to va
 
 ## 6. Repository and implementation workflow
 
-Maintain documentation in `docs/pinball-connect/`. Proposed future code location `pinball-connect/` at repository root, subject to review of actual repository layout. Use a documentation-only branch/PR initially. Keep capture experiments intact. Codex should reference requirement and test IDs in implementation plans, tests and PR descriptions; prefer small reversible changes. CI should run unit, schema, replay, integration and container build tests, with hardware tests separately recorded. Never publish credentials, private recordings or unlicensed game assets. Review profile licences before distribution. Version schemas, profiles and database migrations separately from application release versions.
+Maintain documentation in `docs/pinball-connect/`. Core code resides at `apps/pinball-connect/`; C6 experimentation resides on its separate branch. Use a documentation-only branch/PR initially. Keep capture experiments intact. Codex should reference requirement and test IDs in implementation plans, tests and PR descriptions; prefer small reversible changes. CI should run unit, schema, replay, integration and container build tests, with hardware tests separately recorded. Never publish credentials, private recordings or unlicensed game assets. Review profile licences before distribution. Version schemas, profiles and database migrations separately from application release versions.
 
 ## 7. Decision and risk register
 
@@ -131,3 +135,4 @@ Maintain documentation in `docs/pinball-connect/`. Proposed future code location
 0.2 — 2026-12-08 — Raw replay and Core-first development; expansion validation reserved.
 0.3 — 2026-12-08 — T1–T12 reliability investigation, differentiated latency gates and full-frame-first optimisation.
 0.4 — 2026-12-08 — NET-01–10 comparison, resource headroom and transport-neutral Core development.
+0.5 — 2026-12-19 — PC-008 dependency-based forward plan; separate standalone and connected milestones, C6 and colour/mod gates.

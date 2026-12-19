@@ -1,12 +1,12 @@
 # PC-007 — Local Expansion Interface Contract
 
-**Revision:** 0.3 | **Date:** 2026-12-08 | **Status:** Agreed architecture; proposed electrical and wire details, unvalidated
+**Revision:** 0.5 | **Date:** 2026-12-19 | **Status:** Agreed architecture; proposed electrical and wire details, unvalidated
 
 Related: [PC-001](PC-001_Product_Definition.md), [PC-003](PC-003_Technical_Architecture.md), [PC-006](PC-006_Recogniser_Interface_Contract.md).
 
 ## 1. Purpose
 
-Open optional one-to-many local data bus for independent in-cabinet lighting, motorised models, displays and other accessory modules anywhere in the cabinet. Design for 2–3 m cable runs in an electrically noisy machine. Preferred physical layer RS-485 rather than conventional single-ended SPI. Single capture transmitter, receive-only modules; no addresses, polling, acknowledgements or forwarding required. Local modules may recognise frames themselves and must not depend on Wi-Fi, any network transport, broker, internet or Core. Capture remains game-independent and non-invasive. No requirement to implement bus in first Core release.
+Open optional one-to-many local data bus for independent in-cabinet lighting, motorised models, displays and other accessory modules anywhere in the cabinet. Design for 2–3 m cable runs in an electrically noisy machine. Preferred physical layer RS-485 rather than conventional single-ended SPI. Single capture transmitter, receive-only modules; no addresses, polling, acknowledgements or forwarding required. Local modules may recognise frames themselves and must not depend on Wi-Fi, any network transport, broker, internet or Core. Capture remains game-independent and non-invasive. No requirement to implement bus in first Core release, but this interface is now a first-class enabler of the standalone product track (PC-008). The display daughterboard may consume frames for colour matching/rendering and translate validated evidence to supported mod-controller messages; this does not expand the capture bus into an actuator-command protocol.
 
 ```mermaid
 flowchart LR
@@ -78,8 +78,9 @@ Record raw evidence, topology, cable, transceiver, load, baud, firmware and envi
 
 ## 7. Open decisions
 
-Exact packet schema and frame representation, baud and UART allocation, termination/bias, isolation/reference, transceiver and connector selection, auxiliary supply and fault budgets, buffer limits, heartbeat and receiver timeout, module count qualification and licensing of open interface. All detailed values above are engineering proposals. Reserve architecture now; implementation is optional and future.
+Exact packet schema and frame representation, baud and UART allocation, termination/bias, isolation/reference, transceiver and connector selection, auxiliary supply and fault budgets, buffer limits, heartbeat and receiver timeout, module count qualification and licensing of open interface. All detailed values above are engineering proposals. Reserve the architecture and qualify it for the independent standalone path. It remains optional for connected Core-only installations.
 
 0.1 — 2026-12-08 — Initial local expansion architecture following agreed central recognition design.
 0.2 — 2026-12-08 — Fresh full-frame delivery priority, independent reserve, timing targets and stale-frame recovery.
 0.3 — 2026-12-08 — Network-transport independence and combined resource qualification.
+0.5 — 2026-12-19 — standalone display/mod product track; physical and packet details still proposed.
