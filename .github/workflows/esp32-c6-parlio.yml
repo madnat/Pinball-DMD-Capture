@@ -1,0 +1,32 @@
+name: ESP32-C6 laboratory compile
+on:
+  push:
+    branches: [experiment/esp32-c6-parlio]
+    paths:
+      - 'experiments/esp32-c6-parlio/**'
+      - '.github/workflows/esp32-c6-parlio.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: espressif/idf:v6.0.2
+    defaults:
+      run:
+        shell: bash
+        working-directory: experiments/esp32-c6-parlio
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile receiver, transmitter and Wi-Fi/raw variant
+        run: |
+          source "$IDF_PATH/export.sh"
+          ./tests/run.sh
+          ./tools/idf_lab.sh rx set-target esp32c6
+          ./tools/idf_lab.sh rx build
+          ./tools/idf_lab.sh tx set-target esp32c6
+          ./tools/idf_lab.sh tx build
+          printf 'CONFIG_LAB_WIFI=y\n# CONFIG_LAB_SYNTHETIC is not set\n' > /tmp/c6-ci.defaults
+          idf.py -B build-ci-wifi -D SDKCONFIG="$PWD/sdkconfig.ci-wifi" -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;/tmp/c6-ci.defaults" set-target esp32c6
+          idf.py -B build-ci-wifi -D SDKCONFIG="$PWD/sdkconfig.ci-wifi" -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;/tmp/c6-ci.defaults" build
