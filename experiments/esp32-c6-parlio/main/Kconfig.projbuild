@@ -1,0 +1,59 @@
+menu "Pinball Capture C6 laboratory"
+    choice LAB_ROLE
+        prompt "Board role"
+        default LAB_ROLE_RX
+        config LAB_ROLE_RX
+            bool "Continuous PARLIO receiver"
+        config LAB_ROLE_TX
+            bool "Synthetic DMD signal generator"
+    endchoice
+    config LAB_SYNTHETIC
+        bool "Check deterministic generator frames"
+        depends on LAB_ROLE_RX
+        default y
+    config LAB_CLOCK_HZ
+        int "External clock nominal Hz / generator burst clock Hz"
+        range 100000 4000000
+        default 1000000
+    config LAB_ROW_US
+        int "Generator minimum row period (us)"
+        range 100 2000
+        default 256
+    config LAB_TX_COUNT
+        int "Generator planes per run (multiple of 3 recommended; 0 = indefinitely)"
+        range 0 10000000
+        default 3000
+    config LAB_RX_LSB
+        bool "Capture LSB-first instead of MSB-first (reverse each byte before interpretation)"
+        depends on LAB_ROLE_RX
+        default n
+    config LAB_RX_FALLING
+        bool "Sample falling clock edge instead of rising"
+        depends on LAB_ROLE_RX
+        default n
+    config LAB_MARKER_OFFSET_BITS
+        int "Candidate plane start offset from RDATA rising edge (signed bits)"
+        range -4096 4096
+        default 0
+    config LAB_WIFI
+        bool "Enable experimental WiFi/UDP stress sender on receiver"
+        depends on LAB_ROLE_RX
+        default n
+    config LAB_WIFI_SSID
+        string "Local test WiFi SSID"
+        depends on LAB_WIFI
+        default ""
+    config LAB_WIFI_PASSWORD
+        string "Local test WiFi password (local sdkconfig only)"
+        depends on LAB_WIFI
+        default ""
+    config LAB_UDP_HOST
+        string "IPv4 address of bench UDP listener"
+        depends on LAB_WIFI
+        default "192.168.0.2"
+    config LAB_UDP_PORT
+        int "UDP port"
+        range 1024 65535
+        depends on LAB_WIFI
+        default 9876
+endmenu
