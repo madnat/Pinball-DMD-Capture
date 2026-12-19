@@ -1,4 +1,4 @@
-# ESP32-C6 continuous DMD acquisition experiment — v0.1 (19 December 2026)
+# Pinball Capture C6 — v0.2 laboratory (19 December 2026)
 
 Independent laboratory firmware for the Waveshare ESP32-C6-WROOM-1-N8 development boards. Existing D1 firmware and the Core protocol remain unchanged.
 
@@ -19,7 +19,7 @@ Reference implementation: ESP-IDF v6.0.2, [PARLIO driver](https://github.com/esp
 
 ## Current verification
 
-Host: six C++ test groups (including 3,000 deterministic planes, corruption/deletion, sequence wrap, arbitrary bit offsets, marker history, grayscale gap reset, CRC vectors) and five Python UDP tests passed. C++ core also passed ASan/UBSan with leak detection disabled (host sandbox limitation). No ESP-IDF toolchain in authoring environment; target compilation and physical timing are unverified. The claimed DMA block size is an explicit runtime check, not an established measurement.
+Host: nine C++ test groups (including 3,000 deterministic planes, diagnostic geometry, grayscale round-trip and replay header/looping) and nine Python tests passed. Initial target CI failed on C++ format macro spacing; corrected in v0.2 and target build re-requested. Physical timing is unverified. The claimed DMA block size is an explicit runtime check, not an established measurement.
 
 ## Build on Mac mini
 
@@ -126,3 +126,39 @@ Check visible images, repeated-frame CRCs, correct grayscale grouping and matchi
 4. Validate colourisation CRC representation against specific authorised PIN2DMD/Serum assets; then investigate other manufacturers' capture structures (Stern Whitestar, SAM, Data East, etc.) separately.
 
 Nothing in this experiment changes baseline Pinball Capture or Pinball Connect.
+
+## C6 v0.2: content modes
+
+Use transmitter menuconfig (Pinball Capture C6 laboratory > Transmitter content) and receiver menuconfig (disable LAB_SYNTHETIC to expose non-synthetic validation):
+
+| TX mode | RX | Result |
+|---|---|---|
+| Deterministic (default) | LAB_SYNTHETIC enabled | Independent byte scanner plus marker alignment |
+| Diagnostic | Diagnostic comparison | Blank, solid, first column, first row, checkerboard, last edges, walking pixel, diagonals; each held for 3 planes |
+| Grayscale | Grayscale comparison | Four intensities, rotating bands with lower half shifted, three equal-duration threshold planes |
+| Replay | Replay comparison | Exact byte comparison against same local header; source repeated from beginning until configured plane count |
+| Real cabinet (no TX) | Raw cabinet candidates | No claim of exact source-pixel validation |
+
+The receiver compares each expected plane against marker ordinal minus one; start both from reset and arm RX first. For the new modes expect aligned=marker_ok=TX count, marker_bad=0 and acquisition counters as Stage 1. bench_ok=0 is normal in these modes. Grayscale grouping uses three equal-duration planes and is not a verified Stern decoder. Counts must be multiples of 3 (or 0 for continuous); incomplete DMA descriptors otherwise may remain unpublished. UDP still uses C6RA for the non-synthetic modes; packet CRC is integrity only, not an independent content match.
+
+### Real-content replay
+
+Use a capture you are authorised to use locally. No commercial pinball images or ROM assets are distributed. The input is either concatenated 512-byte MSB-first row-major bitplanes, concatenated 4096-byte grayscale frames (unsigned intensities 0..3), or contiguous JSONL from tools/raw_listener.py (CRC checked). A WPC-emu .raw file must first be decoded and exported to one of these formats; it is not automatically treated as raw bitplanes. Grayscale files are split into threshold planes; original cabinet timing is not reconstructed. JSONL raw candidates may be unvalidated; verify their orientation and content first.
+
+```sh
+python3 tools/prepare_replay.py /path/to/my-frames.bin --format plane-bin
+# or --format gray8-bin / --format jsonl (choose appropriate file)
+# or: python3 tools/prepare_replay.py --demo   # original three-plane test
+```
+
+This writes ignored main/replay_local.h, which is compiled into TX and RX for replay comparison. The same generated header must be used in both builds. A missing header aborts replay at boot. The input is capped at 512 KiB / 1024 mono planes (about 8.4 s at 122 refreshes/s); select a contiguous clip. A 3000-plane run loops the clip. The printed SHA-256 identifies precisely which prepared data was used. Both flashes will contain this local clip; do not distribute them or commit the generated header. The upgraded large single-app partition is intended to accommodate the clip; validate actual binary size before flash. To apply the new partition to previously configured builds, select the large single app partition in menuconfig or recreate the local sdkconfig deliberately. Do not reset settings containing Wi-Fi credentials without saving them responsibly.
+
+### Three-machine measurement plan
+
+| Game | Platform | Status |
+|---|---|---|
+| Fish Tales (1992) | Bally/Williams WPC | Prior DCLK/RCLK/RDATA measurements; C6 not yet verified |
+| Lord of the Rings (2003) | Stern modified Whitestar | Unmeasured by us |
+| The Walking Dead (original 2014) | Stern SAM | Unmeasured by us |
+
+All can provide useful future validation, but no Stern wiring pinout, voltage, polarity, pulse cadence, plane timing, weighting or frame grouping is assumed. No Stern hardware emitter profile is enabled. Current TX generates one WPC-like bench signal only, independent of the content mode. See MACHINE_PROFILES.md for capture worksheets and admission criteria. Connect only a validated input tap and never the TX to a cabinet.

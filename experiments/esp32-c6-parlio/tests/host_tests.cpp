@@ -1,4 +1,5 @@
 #include "lab_core.h"
+#include "patterns.h"
 #include <cassert>
 #include <cstdio>
 #include <vector>
@@ -67,5 +68,23 @@ int main(){
     assert(!d.push(p1,4,g));assert(!d.push(p2,6,g));assert(!d.push(p2,7,g));assert(d.push(p2,8,g));
     assert(g[1]==0&&g[2]==3&&g[3]==3);
     puts("PASS grayscale accumulation and gap reset");
+    assert(diagnostic_plane(0)==blank&&diagnostic_plane(3)==ones);
+    auto vertical=diagnostic_plane(6), horizontal=diagnostic_plane(9);
+    for(unsigned y=0;y<32;++y)for(unsigned x=0;x<128;++x){
+        auto bit=uint8_t(0x80u>>(x%8));
+        assert(bool(vertical[y*16+x/8]&bit)==(x==0));
+        assert(bool(horizontal[y*16+x/8]&bit)==(y==0));
+    }
+    auto checker=diagnostic_plane(12);
+    assert(checker[0]==255&&checker[1]==0&&checker[8*16]==0);
+    puts("PASS exact diagnostic patterns and orientation");
+    GrayDecoder gray_check;
+    for(uint32_t i=0;i<120;++i){
+        auto plane=grayscale_plane(i);
+        bool complete=gray_check.push(plane,i,g);
+        assert(complete==(i%3==2));
+        if(complete)assert(g==grayscale_image(i/3));
+    }
+    puts("PASS grayscale generation and round-trip 40 frames");
     return 0;
 }

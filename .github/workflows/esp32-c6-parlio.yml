@@ -12,6 +12,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [rx, tx, rx-replay-wifi, tx-replay]
     container: espressif/idf:v6.0.2
     defaults:
       run:
@@ -19,14 +23,22 @@ jobs:
         working-directory: experiments/esp32-c6-parlio
     steps:
       - uses: actions/checkout@v4
-      - name: Compile receiver, transmitter and Wi-Fi/raw variant
+      - name: Build ${{ matrix.variant }}
+        env:
+          VARIANT: ${{ matrix.variant }}
         run: |
           source "$IDF_PATH/export.sh"
-          ./tests/run.sh
-          ./tools/idf_lab.sh rx set-target esp32c6
-          ./tools/idf_lab.sh rx build
-          ./tools/idf_lab.sh tx set-target esp32c6
-          ./tools/idf_lab.sh tx build
-          printf 'CONFIG_LAB_WIFI=y\n# CONFIG_LAB_SYNTHETIC is not set\n' > /tmp/c6-ci.defaults
-          idf.py -B build-ci-wifi -D SDKCONFIG="$PWD/sdkconfig.ci-wifi" -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;/tmp/c6-ci.defaults" set-target esp32c6
-          idf.py -B build-ci-wifi -D SDKCONFIG="$PWD/sdkconfig.ci-wifi" -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;/tmp/c6-ci.defaults" build
+          case "$VARIANT" in
+            rx) ./tests/run.sh; ./tools/idf_lab.sh rx set-target esp32c6; ./tools/idf_lab.sh rx build ;;
+            tx) ./tools/idf_lab.sh tx set-target esp32c6; ./tools/idf_lab.sh tx build ;;
+            rx-replay-wifi)
+              python3 tools/prepare_replay.py --demo
+              printf 'CONFIG_LAB_WIFI=y\n# CONFIG_LAB_SYNTHETIC is not set\nCONFIG_LAB_RX_EXPECT_REPLAY=y\n' > /tmp/c6-ci.defaults
+              idf.py -B build-ci -D SDKCONFIG="$PWD/sdkconfig.ci" -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;/tmp/c6-ci.defaults" set-target esp32c6
+              idf.py -B build-ci -D SDKCONFIG="$PWD/sdkconfig.ci" -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;/tmp/c6-ci.defaults" build ;;
+            tx-replay)
+              python3 tools/prepare_replay.py --demo
+              printf 'CONFIG_LAB_TX_REPLAY=y\n' > /tmp/c6-ci.defaults
+              idf.py -B build-ci -D SDKCONFIG="$PWD/sdkconfig.ci" -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;config/tx.defaults;/tmp/c6-ci.defaults" set-target esp32c6
+              idf.py -B build-ci -D SDKCONFIG="$PWD/sdkconfig.ci" -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;config/tx.defaults;/tmp/c6-ci.defaults" build ;;
+          esac

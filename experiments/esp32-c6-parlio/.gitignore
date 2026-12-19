@@ -6,3 +6,6 @@ sdkconfig.*
 !sdkconfig.defaults
 __pycache__/
 tests/host_tests
+
+main/replay_local.h
+replay-local.*

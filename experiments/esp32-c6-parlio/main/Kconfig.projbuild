@@ -7,10 +7,36 @@ menu "Pinball Capture C6 laboratory"
         config LAB_ROLE_TX
             bool "Synthetic DMD signal generator"
     endchoice
+    choice LAB_TX_MODE
+        prompt "Transmitter content"
+        depends on LAB_ROLE_TX
+        default LAB_TX_DETERMINISTIC
+        config LAB_TX_DETERMINISTIC
+            bool "Deterministic sequence and CRC"
+        config LAB_TX_DIAGNOSTIC
+            bool "Diagnostic geometry patterns"
+        config LAB_TX_GRAY
+            bool "Four-level grayscale test"
+        config LAB_TX_REPLAY
+            bool "Replay locally prepared bitplanes"
+    endchoice
     config LAB_SYNTHETIC
         bool "Check deterministic generator frames"
         depends on LAB_ROLE_RX
         default y
+    choice LAB_RX_EXPECT
+        prompt "Non-synthetic receiver validation"
+        depends on LAB_ROLE_RX && !LAB_SYNTHETIC
+        default LAB_RX_EXPECT_RAW
+        config LAB_RX_EXPECT_RAW
+            bool "Unvalidated cabinet candidates"
+        config LAB_RX_EXPECT_DIAGNOSTIC
+            bool "Exact diagnostic pattern comparison"
+        config LAB_RX_EXPECT_GRAY
+            bool "Exact grayscale bitplane comparison"
+        config LAB_RX_EXPECT_REPLAY
+            bool "Exact locally prepared replay comparison"
+    endchoice
     config LAB_CLOCK_HZ
         int "External clock nominal Hz / generator burst clock Hz"
         range 100000 4000000

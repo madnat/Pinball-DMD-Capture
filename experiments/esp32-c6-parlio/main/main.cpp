@@ -1,6 +1,7 @@
 #include "sdkconfig.h"
 #include "lab_core.h"
 #include "network.h"
+#include "replay.h"
 #include <inttypes.h>
 #include <cstdio>
 #include <cstring>
@@ -31,11 +32,15 @@ extern "C" void app_main(){
     spi_device_interface_config_t dev{};dev.mode=0;dev.clock_speed_hz=CONFIG_LAB_CLOCK_HZ;
     dev.spics_io_num=-1;dev.queue_size=1;
     spi_device_handle_t spi;ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST,&dev,&spi));
-    printf("TX synthetic generator: wait 5 s; CLK=%d DATA=%d RDATA=%d RCLK=%d COLLAT=%d\n",CLK,DATA,RD,ROW,LATCH);
+    printf("TX C6 generator: wait 5 s; CLK=%d DATA=%d RDATA=%d RCLK=%d COLLAT=%d\n",CLK,DATA,RD,ROW,LATCH);
     vTaskDelay(pdMS_TO_TICKS(5000));
+    const auto mode=lab::configured_tx_mode();
+    printf("TX mode=%s replay_planes=%u (WPC-like bench timing, not cabinet reproduction)\n",lab::mode_name(mode),unsigned(lab::replay_count()));
+    if(mode==lab::Mode::Replay && !lab::replay_count()){printf("ERROR: generate main/replay_local.h first\n");abort();}
+    if(CONFIG_LAB_TX_COUNT && CONFIG_LAB_TX_COUNT%3){printf("ERROR: plane count must be a multiple of 3\n");abort();}
     const int64_t start=esp_timer_get_time();uint32_t seq=0;
     while(CONFIG_LAB_TX_COUNT==0||seq<(uint32_t)CONFIG_LAB_TX_COUNT){
-        lab::Plane p=lab::synthetic_plane(seq);
+        lab::Plane p{};if(!lab::mode_plane(mode,seq,p))abort();
         for(unsigned row=0;row<32;++row){
             int64_t row_start=esp_timer_get_time();
             if(row==0){pulse(RD,4);pause_us(36);}
@@ -48,11 +53,11 @@ extern "C" void app_main(){
         ++seq;
         // Periodically let the idle task run; this intentionally introduces a small gap.
         if(seq%16==0)vTaskDelay(1);
-        if(seq%300==0)printf("TX planes=%"PRIu32" clocks=%"PRIu64" rate=%.2f/s\n",seq,uint64_t(seq)*4096,seq*1e6/double(esp_timer_get_time()-start));
+        if(seq%300==0)printf("TX planes=%" PRIu32 " clocks=%" PRIu64 " rate=%.2f/s\n",seq,uint64_t(seq)*4096,seq*1e6/double(esp_timer_get_time()-start));
     }
     // Sentinel: closes the final plane for marker-based comparison without extra DCLK.
     pulse(RD,4);
-    printf("TX DONE planes=%"PRIu32" clocks=%"PRIu64" rows=%"PRIu64" marker_edges=%"PRIu64"\n",seq,uint64_t(seq)*4096,uint64_t(seq)*32,uint64_t(seq)+1);
+    printf("TX DONE planes=%" PRIu32 " clocks=%" PRIu64 " rows=%" PRIu64 " marker_edges=%" PRIu64 "\n",seq,uint64_t(seq)*4096,uint64_t(seq)*32,uint64_t(seq)+1);
     while(true)vTaskDelay(pdMS_TO_TICKS(1000));
 }
 #else
@@ -203,7 +208,11 @@ static void process_markers(){
                 ++marker_planes;last_plane_crc=lab::crc32(p.data(),p.size());
 #if CONFIG_LAB_SYNTHETIC
                 uint32_t seq;
-                if(lab::verify_synthetic(p,seq))++marker_match;
+                if(lab::verify_synthetic(p,seq)&&seq==a.ordinal-1)++marker_match;
+                else{++marker_bad;grayscale.gap();a=b;have_b=false;continue;}
+#elif CONFIG_LAB_RX_EXPECT_DIAGNOSTIC || CONFIG_LAB_RX_EXPECT_GRAY || CONFIG_LAB_RX_EXPECT_REPLAY
+                lab::Plane expected{};
+                if(lab::mode_plane(lab::configured_rx_mode(),a.ordinal-1,expected)&&p==expected)++marker_match;
                 else{++marker_bad;grayscale.gap();a=b;have_b=false;continue;}
 #endif
                 // Grayscale deliberately provisional; never sent as validated PC-006 data.
@@ -221,7 +230,11 @@ static void process_markers(){
 extern "C" void app_main(){
     const auto check=lab::crc32(reinterpret_cast<const uint8_t*>("123456789"),9);
     if(check!=0xcbf43926u){printf("CRC self-test FAILED\n");abort();}
-    printf("CRC self-test %08"PRIx32" OK. Keep source off until ARMED.\n",check);
+    printf("CRC self-test %08" PRIx32 " OK. Keep source off until ARMED.\n",check);
+    #if CONFIG_LAB_RX_EXPECT_REPLAY
+    if(!lab::replay_count()){printf("ERROR: generate main/replay_local.h first\n");abort();}
+#endif
+    printf("RX validation=%s replay_planes=%u\n",lab::mode_name(lab::configured_rx_mode()),unsigned(lab::replay_count()));
     labnet::start();
     start_capture();
     uint32_t previous=0;uint64_t processed=0;
@@ -246,13 +259,13 @@ extern "C" void app_main(){
         const int64_t now=esp_timer_get_time();
         if(now-last_report>=1000000){
             last_report=now;
-            printf("RX dot=%d row=%d rd=%d callbacks=%"PRIu32" processed=%"PRIu64" bytes=%"PRIu64
-                   " drop=%"PRIu32" size_err=%"PRIu32" end=%"PRIu32" chunk_gaps=%"PRIu64
-                   " marks=%"PRIu32" mark_drop=%"PRIu32" count_err=%"PRIu32" aligned=%"PRIu64
-                   " invalid=%"PRIu64" expired=%"PRIu64" marker_ok=%"PRIu64" marker_bad=%"PRIu64
-                   " bench_ok=%"PRIu64" corrupt=%"PRIu64" lost=%"PRIu64" duplicate=%"PRIu64" backwards=%"PRIu64
-                   " skipped=%"PRIu64" last=%"PRIu32" plane_crc=%08"PRIx32" gray=%"PRIu64" serum_crc=%08"PRIx32" shape_crc=%08"PRIx32
-                   " udp_sent=%"PRIu32" udp_drop=%"PRIu32"\n",
+            printf("RX dot=%d row=%d rd=%d callbacks=%" PRIu32 " processed=%" PRIu64 " bytes=%" PRIu64 
+                   " drop=%" PRIu32 " size_err=%" PRIu32 " end=%" PRIu32 " chunk_gaps=%" PRIu64 
+                   " marks=%" PRIu32 " mark_drop=%" PRIu32 " count_err=%" PRIu32 " aligned=%" PRIu64 
+                   " invalid=%" PRIu64 " expired=%" PRIu64 " marker_ok=%" PRIu64 " marker_bad=%" PRIu64 
+                   " bench_ok=%" PRIu64 " corrupt=%" PRIu64 " lost=%" PRIu64 " duplicate=%" PRIu64 " backwards=%" PRIu64 
+                   " skipped=%" PRIu64 " last=%" PRIu32 " plane_crc=%08" PRIx32 " gray=%" PRIu64 " serum_crc=%08" PRIx32 " shape_crc=%08" PRIx32 
+                   " udp_sent=%" PRIu32 " udp_drop=%" PRIu32 "\n",
                    count(dot_counter),count(row_counter),count(rd_counter),dma_callbacks,processed,received_bytes,
                    dma_drops,dma_size_errors,end_events,callback_discontinuities,marker_ord,marker_drops,counter_errors,marker_planes,
                    marker_invalid,marker_expired,marker_match,marker_bad,scanner.stats.valid,scanner.stats.corrupt,scanner.stats.gaps,
