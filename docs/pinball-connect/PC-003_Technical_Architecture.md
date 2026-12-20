@@ -1,19 +1,22 @@
 # PC-003 — Technical Architecture & Non-Functional Requirements
 
-**Revision:** 0.5 | **Date:** 2026-12-19 | **Status:** Draft for review
+**Revision:** 0.6 | **Date:** 2026-12-20 | **Status:** Draft for review
 
 ## 1. Architecture
 
-Agreed direction: single game-independent capture device per cabinet, with independently deployable central containerised Core and/or wired local daughterboard. Core is independent of the automation platform and not required for the standalone path; see PC-008. Existing MQTT is experimental, not normative. Direct binary WebSockets preferred for acquisition, MQTT comparison candidate; choose by controlled reliability and resource tests. Product integration remains independently selectable (MQTT/REST/WebSocket/webhooks/adapters). No extra hardware purchase is assumed for the Core-only path; the standalone path requires a qualified local receiver/display or accessory module.
+Agreed direction: single game-independent capture device per cabinet, with independently deployable central containerised Core and/or wired local daughterboard. Core is independent of the automation platform and not required for the standalone path; see PC-008. Existing MQTT is experimental, not normative. Direct binary WebSockets preferred for acquisition, MQTT comparison candidate; choose by controlled reliability and resource tests. Product integration remains independently selectable (MQTT/REST/WebSocket/webhooks/adapters). The existing direct-network path remains a reference/candidate. A USB-only Capture can attach to a qualified PC/Pi host or intelligent daughterboard; the downstream network-owning device handles Wi-Fi/LAN.
 
 ```mermaid
 flowchart TD
-  A[Original DMD controller] -->|Read-only signals| B[Cabinet capture device]
-  B -->|Direct WebSocket preferred, MQTT candidate| D[Pinball Connect Core]
+  A[Original DMD controller] -->|Passive pin-for-pin| M[Native DMD]
+  A -. Read-only tap .-> B[Cabinet capture device]
+  B -->|Optional direct network variant| D[Pinball Connect Core]
+  B -->|USB-C data; host supplies 5 V| H[Local daughterboard / USB host]
+  H -->|Wi-Fi or LAN / PC-006 network records| D
   D --> E[(Local persistent database)]
   D --> F[Standalone web UI / API]
   D -->|API, optional MQTT broker or adapters| G[Home Assistant / other adapters]
-  B -. Full frames over RS-485 .-> H[Optional independent cabinet modules]
+  B -. Optional future RS-485 .-> R[Independent accessory listeners]
   D -. Optional future events .-> H
   H --> J[Local colour engine / LCD or RGB display]
   H -. Local event adapter .-> K[Compatible mod platform]
@@ -33,15 +36,16 @@ flowchart TD
 | Persistence | Event history and derived summaries | Transactional idempotent writes; durable volume |
 | Integration | MQTT states/events, HA discovery, API, optional webhooks | No HA-specific assumptions in core |
 | Presentation | Standalone browser UI, optional live DMD | Rate-limit independently of recognition |
-| Expansion (future) | Receive-only RS-485 broadcast from capture, independent local recognition and accessory effects | Full frames; no Wi-Fi/Core dependency; safe autonomous operation; no factory control interference |
+| Daughterboard | USB host, network connectivity, local recognition, colour and accessory integration | Cannot block acquisition; operates locally without Core |
+| Expansion (future) | Optional receive-only RS-485 broadcast for independent accessory listeners | Full frames; no Wi-Fi/Core dependency; safe autonomous operation; no factory control interference |
 
 ### Downstream colour and accessory paths
 
-The standalone daughterboard consumes the same canonical source evidence through the independently qualified local transport. It owns format-specific colour lookup, rendering and local recognition as required; the network path may use host colour engines/adapters and browser or network display endpoints. Neither modifies Capture's canonical frame semantics. Separate image CRC integrity from project-specific masked/shape lookups, validate source representation and golden output before declaring compatibility. The wired receiver and engine must recover locally after gaps and operate without Core, WAN or Wi-Fi. Mod adapters must translate supported evidence/messages, not directly control factory outputs. PC-008 defines these qualification tracks; PC-007 remains the electrical and local reliability contract.
+The standalone daughterboard consumes the same canonical source evidence through the independently qualified local transport. It owns format-specific colour lookup, rendering and local recognition as required; the network path may use host colour engines/adapters and browser or network display endpoints. Neither modifies Capture's canonical frame semantics. Separate image CRC integrity from project-specific masked/shape lookups, validate source representation and golden output before declaring compatibility. The wired receiver and engine must recover locally after gaps and operate without Core, WAN or Wi-Fi. Mod adapters must translate supported evidence/messages, not directly control factory outputs. PC-008 defines these qualification tracks; PC-010 defines the preferred USB link and passive input; PC-007 applies only to optional broadcast expansion.
 
 ## 2a. Independent output paths
 
-Capture produces a validated immutable frame record shared by two bounded, independent output paths: network (full-frame reference, then batching, then generic lossless change optimisation where validated) and optional local RS-485 (full frames at source cadence). Neither output can block acquisition or the other path. No requirement to transmit all physical bitplanes if a validated reconstructed format preserves necessary evidence; evaluate both formats before choosing. Do not suppress alternating bitplanes as though they were identical visible images. Acquisition must start and recover without network or Core connectivity. Reserve UART/pins, transceiver and connector in the next hardware review; no PCB change authorised here. See PC-006 and PC-007.
+Capture produces validated immutable frame records for bounded output paths: preferred full-frame USB device link to a daughterboard/PC/Pi host; optional direct network Capture variant and optional separate RS-485 accessory distribution where qualified. The daughterboard may forward records to Core over the selected network transport. Neither host stalls nor optional outputs may block acquisition. Evaluate physical bitplanes versus validated reconstruction; never suppress alternating planes as identical images. Preserve signal/CRC/sequence/timing evidence; start acquisition without Core or radio connectivity when power is available. PC-006 record semantics remain unchanged. See [PC-010](PC-010_Capture_Hardware_and_USB_Interface.md) and PC-007.
 
 ### Timing and reliability hierarchy (agreed direction)
 
@@ -52,7 +56,7 @@ Priority under contention: original machine safety; capture; integrity and timin
 | Path/function | Proposed measurement or target (not yet demonstrated) |
 |---|---|
 | Acquisition | Meet actual hardware deadlines; existing V4c 100 µs handover threshold is a baseline for that implementation, not a universal specification. |
-| RS-485 | Complete frame available to receiver within 10 ms of validated source frame being available at capture (p95 proposed). |
+| USB/local delivery (including optional RS-485) | Complete frame available to receiver within 10 ms of validated source frame being available at capture (p95 proposed). |
 | Local effect | Initiate within 50 ms after sufficient recognition evidence at module, if safe; mechanical completion separate. |
 | Core score | p95 <=500 ms from availability of sufficient captured evidence to displayed update under standard load. |
 | Core event / dashboard | p95 <1 s from availability of sufficient captured evidence to published event / visible state under standard load; external automation execution measured separately. |
@@ -62,7 +66,7 @@ Record action-to-evidence (where independently observable), evidence-to-capture,
 
 ### Buffer ownership and overload
 
-Preallocate acquisition-owned DMA buffers and bounded output queues/pools; immutable frames with explicit lifetime/ownership. Reserve acquisition and local capacity so a stalled network worker cannot exhaust shared memory or hold the local path. No allocation, blocking publish/enqueue, UART wait or consumer lock in the deadline-critical acquisition path. Copy or share validated data only when measured safe. Separate workers, bounded outboxes and measured high-water marks. Prefer short, fresh queues and no replay for RS-485; network transport may tolerate bounded delay/retries when useful. Report every known loss and uncertain interval; do not claim recovery of absent data. Recover at independently decodable full records. If single-ESP32 concurrency cannot meet gates, evaluate a separate communications processor or FPGA acquisition front end; no change selected now.
+Preallocate acquisition-owned DMA buffers and bounded output queues/pools; immutable frames with explicit lifetime/ownership. Reserve acquisition and local capacity so a stalled network worker cannot exhaust shared memory or hold the local path. No allocation, blocking publish/enqueue, UART wait or consumer lock in the deadline-critical acquisition path. Copy or share validated data only when measured safe. Separate workers, bounded outboxes and measured high-water marks. Prefer short, fresh queues and no stale replay for USB and optional RS-485; network transport may tolerate bounded delay/retries when useful. Report every known loss and uncertain interval; do not claim recovery of absent data. Recover at independently decodable full records. If single-ESP32 concurrency cannot meet gates, evaluate a separate communications processor or FPGA acquisition front end; no change selected now.
 
 ## 3. Deployment and proposed stack
 
@@ -112,7 +116,7 @@ Participants are not independent DMD streams. Four is a planning assumption, not
 | NFR-OBS-001 | Must | Expose per-machine input rate, gaps, queue depth, recognition failures, latency, service health and version. |
 | NFR-EXT-001 | Must | Versioned public semantic contracts and machine profiles; no schema changes for each new title. |
 | NFR-EXT-002 | Must | Game-independent capture contract; machine-specific recognition and profile updates run in Core without firmware flashing. |
-| NFR-EXP-001 | Future | Receive-only RS-485 broadcast for distributed 2–3 m cabinet runs; validate 5 m and eight modules as proposed engineering targets. |
+| NFR-EXP-001 | Future optional accessory distribution | Receive-only RS-485 broadcast for distributed 2–3 m cabinet runs; validate 5 m and eight modules as proposed engineering targets. |
 | NFR-EXP-002 | Future | Local feed independent of network and Core; bounded buffers, explicit loss, no additional acquisition errors under validated conditions. |
 
 | NFR-PER-006 | Future / proposed | Local expansion p95 frame delivery <=10 ms after frame availability; effect initiation <=50 ms after recognition where safe; validate independently of Core. |
@@ -123,11 +127,11 @@ Participants are not independent DMD streams. Four is a planning assumption, not
 
 ### Resource selection gate
 
-Compare the same source, acquisition code, hardware, build options, binary records, queue/age budgets, wireless conditions and security configuration. Reliability gates precede resource ranking: no added acquisition errors, explicit losses and recovery, acceptable verified delivery and latency. Among qualifying candidates favour worst-case timing margin, heap/stack headroom, CPU and simple deployment; do not optimise average utilisation at the expense of deadlines. Establish quantitative headroom thresholds from baseline measurements before qualification. No game-specific processing, LCD replica, local dashboard, base64 pixels, large history or redundant protocol stack in normal firmware. Reconstruction, batching and compression only when validated evidence and overall resource benefit justify them. Separate experimental builds; no second processor/FPGA commitment.
+Compare the same source, acquisition code, hardware, build options, binary records, queue/age budgets, wireless conditions and security configuration. Reliability gates precede resource ranking: no added acquisition errors, explicit losses and recovery, acceptable verified delivery and latency. Among qualifying candidates favour worst-case timing margin, heap/stack headroom, CPU and simple deployment; do not optimise average utilisation at the expense of deadlines. Establish quantitative headroom thresholds from baseline measurements before qualification. No game-specific processing, LCD replica, local dashboard, base64 pixels, large history or redundant protocol stack in normal firmware. Reconstruction, batching and compression only when validated evidence and overall resource benefit justify them. Separate experimental builds; no final acquisition processor selection.
 
 ## 7. Open technical decisions
 
-Network transport selection (NET-01–10), resource budgets, frame representation, rate and loss-aware compression; RS-485 transceiver, pin allocation, topology, power, protection and baud validation; transport and buffering capabilities of current firmware; clock synchronisation; exact message encoding and QoS; recognition coverage and CPU profiling; database migration/backup procedure; HA discovery mapping; security and credential onboarding; optional Matter/adapters; future local expansion protocol. Existing acquisition has previously shown timing sensitivity when Wi-Fi/WebSockets were enabled; review latest evidence before assuming current firmware can sustain full-rate publishing.
+Network transport selection (NET-01–10), resource budgets, frame representation, rate and loss-aware compression; USB host/device roles, throughput, power, fault protection and framing; optional RS-485 transceiver/topology only if pursued; transport and buffering capabilities of current firmware; clock synchronisation; exact message encoding and QoS; recognition coverage and CPU profiling; database migration/backup procedure; HA discovery mapping; security and credential onboarding; optional Matter/adapters; future local expansion protocol. Existing acquisition has previously shown timing sensitivity when Wi-Fi/WebSockets were enabled; review latest evidence before assuming current firmware can sustain full-rate publishing.
 
 ## Revision history
 
@@ -137,3 +141,5 @@ Network transport selection (NET-01–10), resource budgets, frame representatio
 0.4 — 2026-12-08 — Minimal firmware, resource selection gates and direct acquisition versus product integration separation.
 
 Revision 0.5 — 2026-12-19 — standalone daughterboard, independent colour/mod paths and reference compatibility; existing NFRs retained.
+
+0.6 — 2026-12-20 — Passive DMD path; USB-first split architecture, optional broadcast expansion and PC-010 qualification.
