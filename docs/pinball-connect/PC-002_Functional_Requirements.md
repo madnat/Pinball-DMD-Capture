@@ -1,8 +1,8 @@
 # PC-002 — Functional Requirements Specification
 
-**Revision:** 0.5 | **Date:** 2026-12-19 | **Status:** Draft for review
+**Revision:** 0.5.1 | **Date:** 2026-12-20 | **Status:** Draft for review
 
-Related: PC-001 vision; PC-003 quality requirements; PC-004 data contracts; PC-005 tests; PC-006 capture interface; PC-007 local expansion; PC-008 forward plan. The priorities below are proposed formalisation of agreed direction. Must describes the intended core product, not necessarily the first prototype.
+Related: PC-001 vision; PC-003 quality requirements; PC-004 data contracts; PC-005 tests; PC-006 capture interface; PC-007 local expansion; PC-008 forward plan; PC-009 device provisioning. The priorities below are proposed formalisation of agreed direction. Must describes the intended core product, not necessarily the first prototype.
 
 ## 1. Actors and journeys
 
@@ -44,6 +44,17 @@ Owner installs a capture device and service, associates a physical machine with 
 | FR-EXP-002 | Standalone track | Provide independent receive-only local full-frame DMD broadcast with CRC and timing, usable without Wi-Fi, MQTT or Core; multiple modules may consume the same feed. |
 | FR-CAP-001 | Must | Ingest game-independent pixel data, CRC, frame sequence and timing; recognise game-specific content centrally without requiring firmware flashing for profile changes. |
 | FR-CAP-002 | Must | Preserve frame transitions, dwell and explicit continuity loss under generic network optimisation; never confuse omitted identical frames with missing frames. |
+
+### Capture provisioning (both product paths)
+
+| ID | Priority | Requirement / observable acceptance |
+|---|---|---|
+| FR-CAP-003 | Must | Provision Capture locally on first installation without Core or internet; select a qualified machine/profile and standalone, connected or combined connectivity. |
+| FR-CAP-004 | Must | Reconfigure supported machine assignments, Wi-Fi/Core and local interfaces without firmware flashing; retain stable device identity and separate history for each machine. |
+| FR-CAP-005 | Must | Persist versioned configuration safely, recover after invalid settings or loss of connectivity, protect credentials and keep acquisition and independent outputs isolated from configuration activity. |
+| FR-CAP-006 | Should | Provide authenticated Core management and diagnostics, owner-authorised backup/restore and reset; local recovery remains independent of Core. |
+
+See [PC-009](PC-009_Device_Provisioning_and_Configuration.md) for the CFG-01–09 backlog and acceptance evidence.
 
 ### Standalone track (new requirements, proposed acceptance)
 
@@ -89,3 +100,4 @@ Default identity policy for multi-player sessions; home-event boundary aggregati
 0.1 — 2026-12-08 — Initial draft.
 0.2 — 2026-12-08 — Central recognition and independent local expansion requirements.
 0.5 — 2026-12-19 — Standalone display and mod requirements; independent qualification.
+0.5.1 — 2026-12-20 — Capture provisioning and reconfiguration requirements (PC-009).
