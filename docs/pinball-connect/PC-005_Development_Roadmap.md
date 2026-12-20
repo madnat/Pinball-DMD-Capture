@@ -1,10 +1,10 @@
 # PC-005 — Development Roadmap & Validation Strategy
 
-**Revision:** 0.4 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.6 | **Date:** 2026-12-20 | **Status:** Draft for review
 
 ## 1. Starting point and constraints
 
-Fish Tales is the first development target. Prior acquisition investigations established promising frame reconstruction and hashing, with timing sensitivity when network/display workloads compete with acquisition. The latest D1 MQTT Recogniser was reviewed in the reconciliation reports and PC-006 rev 0.1. Preserve that experimental baseline and port its tested recognition logic/templates to Core. It is not the target wire interface. Do not assume full-rate MQTT or WebSocket operation has been proven. Prefer direct WebSockets subject to controlled resource and reliability comparison. Protect existing firmware and experimental branches.
+Fish Tales is the first development target. Prior acquisition investigations established promising frame reconstruction and hashing, with timing sensitivity when network/display workloads compete with acquisition. The latest D1 MQTT Recogniser was reviewed in the reconciliation reports and PC-006 rev 0.1. Preserve that experimental baseline and port its tested recognition logic/templates to Core. It is not the target wire interface. The Core WebSocket/replay reference is implemented; physical full-rate production transport remains subject to qualification. See PC-008 for current repository evidence and reported-but-unreconciled runs. Prefer direct WebSockets subject to controlled resource and reliability comparison. Protect existing firmware and experimental branches.
 
 ## 2. Delivery increments
 
@@ -17,9 +17,21 @@ Fish Tales is the first development target. Prior acquisition investigations est
 | D4 — Game intelligence | Versioned Fish Tales feature catalogue, recognition evidence, discovery book, timeline | Per-feature detection metrics; unsupported features labelled |
 | D5 — Home experience | Home events, collection and TV dashboards, optional player assignment, automation examples | Eight-machine load and home-event acceptance; no mandatory cloud |
 | D6 — Packaging and scale | ARM64/AMD64 images, HA app and Compose, upgrades, backup/restore, documentation | Supported host benchmark; installation and recovery acceptance; twenty-machine exploration |
-| D7 — Extensions | Other profiles/platform adapters, optional colourisation, full-frame RS-485 local accessory expansion (PC-007) | Separate scope, compatibility and safety gates; not core release blockers |
+| D7 — Extensions | Broader profiles and platform adapters; scale standalone display and local accessory capabilities following their independent track | Separate scope, compatibility and safety gates; not core release blockers |
 
 Scalability tests start at D1 and recur throughout; eight-machine capacity is required for a core product release, not necessarily the first live prototype. No dates or effort estimates are committed. Any changes to cabinet firmware require separate review and regression evidence.
+
+### Forward-plan tracks
+
+[PC-008](PC-008_Product_Architecture_and_Forward_Plan.md) defines gates F0–F8 in addition to (not renumbering) D0–D7 and existing T/NET/V/EXP cases. Immediate work: reconcile source/logs (F0); C6 deterministic and Wi-Fi stress bench (F1); Fish Tales live acquisition and authenticated PC-006 comparison (F2); annotated Core recognition for score, ball, extra ball, lock and multiball, then achievements (F3). Begin colour reference/CRC and rendering fixture work in parallel (F4), followed by USB-linked daughterboard (F5), compatible local mod adapter (F6) and measured cross-platform decoder qualification (F7). Separate standalone and connected product qualification (F8). D1 firmware and earlier experiments remain reference baselines. No multi-machine feature expansion needed before first-game recognition; maintain isolation and replay benchmarks.
+
+### Capture provisioning workstream (CFG-01–09)
+
+[PC-009](PC-009_Device_Provisioning_and_Configuration.md) defines the device provisioning backlog for both product paths. Prioritise CFG-01–04 (versioned storage, protected local setup via USB host or supported AP, mobile browser portal, machine profile/reassignment) in early C6/host development without replacing or blocking F1 deterministic capture proof. CFG-05/07 accompany F2/Core device registry; CFG-06 accompanies F5/F6; verify supported-machine moves at F7; applicable reset/migration and regression cases CFG-08/09 are part of F8. Trace FR-CAP-003–006 to CFG acceptance evidence. Preserve existing gate and test IDs.
+
+### Custom Capture hardware workstream (PC-010)
+
+[PC-010](PC-010_Capture_Hardware_and_USB_Interface.md) defines HW-01–05 and USB-01–05. Run C6 N8 deterministic capture first, then USB CDC endpoint throughput and stall/recovery tests (Wi-Fi off), compare capture-only vs USB, then test a candidate daughterboard USB host under display/network loads. In parallel compare FPGA feasibility and complete manufactured BOM cost; do not select production silicon before measurement. Qualify universal input front end and passive native DMD pass-through on Fish Tales before F7 cross-platform trials. F5 now requires USB gates; EXP-V01–10 and T3/T4/T8/T11 remain optional RS-485 experiments, not prerequisites for standalone USB. F8 requires applicable electrical, protocol, assembly and recovery gates before a supported hardware claim. No test IDs replaced or tests declared passed.
 
 ## 3. Simulator and test data
 
@@ -97,7 +109,7 @@ NET cases refine T1/T5–T9/T12; avoid duplicating equivalent trials. Use separa
 | NET-09 | Both candidates: disconnect, Core unavailable, broker unavailable where applicable, slow receiver, recovery and bounded queue overflow |
 | NET-10 | Both qualifying candidates: endurance, representative 1/8/20 Core replay loads and real radio tests; combined RS-485 when hardware available |
 
-Record frame-level verified delivery at Core, duplicates, gaps, CRC, acknowledgement scope, latency, worst handover and deadline margin, per-core CPU, interrupt effects, static RAM/flash, min heap and largest free block, stack watermarks, queue/outbox high-water and reconnect peaks. Record build/toolchain/library versions and TLS configuration; do not compare plaintext against encrypted transport as if equivalent. Define resource and loss/latency thresholds from baseline before declaring pass; prioritise no added capture errors, explicit loss/recovery, isolation and headroom (PC-003 NFR-RES-001/NFR-TRN-001). Select one production transport; do not require both in production. WebSockets preferred if reliability and headroom support it; MQTT if demonstrably better. Optional RS-485 qualification not a blocker for Core development. No test results implied.
+Record frame-level verified delivery at Core, duplicates, gaps, CRC, acknowledgement scope, latency, worst handover and deadline margin, per-core CPU, interrupt effects, static RAM/flash, min heap and largest free block, stack watermarks, queue/outbox high-water and reconnect peaks. Record build/toolchain/library versions and TLS configuration; do not compare plaintext against encrypted transport as if equivalent. Define resource and loss/latency thresholds from baseline before declaring pass; prioritise no added capture errors, explicit loss/recovery, isolation and headroom (PC-003 NFR-RES-001/NFR-TRN-001). Select one production transport; do not require both in production. WebSockets preferred if reliability and headroom support it; MQTT if demonstrably better. Optional RS-485 qualification not a blocker for Core or USB daughterboard development. No test results implied.
 
 ## 5. Acceptance and measurement protocol
 
@@ -107,7 +119,7 @@ Use a wired host where practical; run eventual multi-device wireless tests to va
 
 ## 6. Repository and implementation workflow
 
-Maintain documentation in `docs/pinball-connect/`. Proposed future code location `pinball-connect/` at repository root, subject to review of actual repository layout. Use a documentation-only branch/PR initially. Keep capture experiments intact. Codex should reference requirement and test IDs in implementation plans, tests and PR descriptions; prefer small reversible changes. CI should run unit, schema, replay, integration and container build tests, with hardware tests separately recorded. Never publish credentials, private recordings or unlicensed game assets. Review profile licences before distribution. Version schemas, profiles and database migrations separately from application release versions.
+Maintain documentation in `docs/pinball-connect/`. Core code resides at `apps/pinball-connect/`; C6 experimentation resides on its separate branch. Use a documentation-only branch/PR initially. Keep capture experiments intact. Codex should reference requirement and test IDs in implementation plans, tests and PR descriptions; prefer small reversible changes. CI should run unit, schema, replay, integration and container build tests, with hardware tests separately recorded. Never publish credentials, private recordings or unlicensed game assets. Review profile licences before distribution. Version schemas, profiles and database migrations separately from application release versions.
 
 ## 7. Decision and risk register
 
@@ -131,3 +143,6 @@ Maintain documentation in `docs/pinball-connect/`. Proposed future code location
 0.2 — 2026-12-08 — Raw replay and Core-first development; expansion validation reserved.
 0.3 — 2026-12-08 — T1–T12 reliability investigation, differentiated latency gates and full-frame-first optimisation.
 0.4 — 2026-12-08 — NET-01–10 comparison, resource headroom and transport-neutral Core development.
+0.5 — 2026-12-19 — PC-008 dependency-based forward plan; separate standalone and connected milestones, C6 and colour/mod gates.
+0.5.1 — 2026-12-20 — Add CFG-01–09 provisioning workstream with independent validation and release gates.
+0.6 — 2026-12-20 — PC-010 hardware and USB workstream; optional RS-485 gates separated.

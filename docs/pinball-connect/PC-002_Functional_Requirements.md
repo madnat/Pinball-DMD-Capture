@@ -1,8 +1,8 @@
 # PC-002 — Functional Requirements Specification
 
-**Revision:** 0.2 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.6 | **Date:** 2026-12-20 | **Status:** Draft for review
 
-Related: PC-001 vision; PC-003 quality requirements; PC-004 data contracts; PC-005 tests; PC-006 capture interface; PC-007 local expansion. The priorities below are proposed formalisation of agreed direction. Must describes the intended core product, not necessarily the first prototype.
+Related: PC-001 vision; PC-003 quality requirements; PC-004 data contracts; PC-005 tests; PC-006 capture interface; PC-007 local expansion; PC-008 forward plan; PC-009 device provisioning; PC-010 hardware and USB. The priorities below are proposed formalisation of agreed direction. Must describes the intended core product, not necessarily the first prototype.
 
 ## 1. Actors and journeys
 
@@ -34,16 +34,39 @@ Owner installs a capture device and service, associates a physical machine with 
 | FR-UI-001 | Must | Provide standalone browser UI for machine configuration, live status and diagnostics, without HA. |
 | FR-UI-002 | Should | Provide collection view, personal records, game and ball history, achievement views and games-room TV layout. |
 | FR-DMD-001 | Should | Display live grayscale DMD for selected machines without affecting recognition or acquisition. |
-| FR-DMD-002 | Could | Provide optional colourised DMD where supported; never require colourisation for core monitoring. |
+| FR-DMD-002 | Could | Provide optional colourised DMD where supported across browser, network display and standalone wired physical display; never require colourisation for Core monitoring. |
 | FR-INT-001 | Must | Expose versioned MQTT state and events; support HA discovery and automations in first integration. |
 | FR-INT-002 | Should | Expose authenticated local API, live subscriptions and documented external integration hooks. |
 | FR-INT-003 | Future | Add adapters for additional home automation ecosystems where feasible. |
 | FR-HIS-001 | Must | Persist structured game history locally; support backup/restore and explicit retention configuration. |
 | FR-HIS-002 | Should | Allow owner-controlled export and deletion of player/history data; make corrections auditable. |
 | FR-EXP-001 | Future | Publish Core events usable by optional accessory controllers; physical control remains locally bounded and isolated from original machine controls. |
-| FR-EXP-002 | Future | Provide independent receive-only local full-frame DMD broadcast with CRC and timing, usable without Wi-Fi, MQTT or Core; multiple modules may consume the same feed. |
+| FR-EXP-002 | Future optional accessory distribution | Provide independent receive-only local full-frame DMD broadcast with CRC and timing, usable without Wi-Fi, MQTT or Core; multiple modules may consume the same feed. |
 | FR-CAP-001 | Must | Ingest game-independent pixel data, CRC, frame sequence and timing; recognise game-specific content centrally without requiring firmware flashing for profile changes. |
 | FR-CAP-002 | Must | Preserve frame transitions, dwell and explicit continuity loss under generic network optimisation; never confuse omitted identical frames with missing frames. |
+
+### Capture provisioning (both product paths)
+
+| ID | Priority | Requirement / observable acceptance |
+|---|---|---|
+| FR-CAP-003 | Must | Provision Capture locally on first installation without Core or internet; select a qualified machine/profile and standalone, connected or combined connectivity. |
+| FR-CAP-004 | Must | Reconfigure supported machine assignments, Wi-Fi/Core on the network-owning device and local interfaces without firmware flashing; retain stable device identity and separate history for each machine. |
+| FR-CAP-005 | Must | Persist versioned configuration safely, recover after invalid settings or loss of connectivity, protect credentials and keep acquisition and independent outputs isolated from configuration activity. |
+| FR-CAP-006 | Should | Provide authenticated Core management and diagnostics, owner-authorised backup/restore and reset; local recovery remains independent of Core. |
+
+See [PC-009](PC-009_Device_Provisioning_and_Configuration.md) for the CFG-01–09 backlog and acceptance evidence.
+
+### Standalone track (new requirements, proposed acceptance)
+
+| ID | Priority | Requirement / observable acceptance |
+|---|---|---|
+| FR-DMD-003 | Must for standalone display | Compatible capture and wired daughterboard render authorised colourised output on supported LCD or RGB matrix without Core, Wi-Fi or internet. Demonstrate startup, recovery and sustained capture independence. |
+| FR-DMD-004 | Must for colour support | Match verified reference frame keys and render reference outputs for declared colour project/format versions; unsupported content falls back explicitly; qualify each output target independently. |
+| FR-EXP-003 | Should | Translate validated local evidence/events into supported third-party mod platform messages, with no stale or duplicate effects and independent safe operation; interface permission and bench qualification required. |
+| FR-CAP-007 | Must for custom hardware | Passive pin-for-pin DMD pass-through to native display; verify normal display operation with Capture powered, unpowered, resetting and USB disconnected on each qualified platform. |
+| FR-CAP-008 | Must for USB variant | Standards-compliant USB-C device link carrying data and host-supplied 5 V; preserve source evidence, bounded acquisition and explicit gap/reconnect handling; qualify commissioning over the bidirectional link. |
+
+See PC-008 for gates F4–F6 and [PC-010](PC-010_Capture_Hardware_and_USB_Interface.md) for HW/USB qualification. These requirements do not gate the connected Core recognition milestone.
 
 ## 3. Fish Tales candidate feature catalogue
 
@@ -78,3 +101,6 @@ Default identity policy for multi-player sessions; home-event boundary aggregati
 
 0.1 — 2026-12-08 — Initial draft.
 0.2 — 2026-12-08 — Central recognition and independent local expansion requirements.
+0.5 — 2026-12-19 — Standalone display and mod requirements; independent qualification.
+0.5.1 — 2026-12-20 — Capture provisioning and reconfiguration requirements (PC-009).
+0.6 — 2026-12-20 — Custom hardware and USB link requirements; optional RS-485 scope clarified.
