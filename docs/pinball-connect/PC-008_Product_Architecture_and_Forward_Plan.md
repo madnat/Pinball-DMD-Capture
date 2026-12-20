@@ -1,8 +1,8 @@
 # PC-008 — Product architecture and forward plan
 
-**Revision:** 0.5 | **Date:** 2026-12-19 | **Status:** Agreed product direction; proposed delivery gates for review
+**Revision:** 0.5.1 | **Date:** 2026-12-20 | **Status:** Agreed product direction; proposed delivery gates for review
 
-Read this first for the current direction and next steps. PC-001–007 remain the detailed specifications; their requirements, evidence and existing test IDs remain valid unless explicitly amended. This document does not approve hardware changes, firmware uploads or a production protocol revision.
+Read this first for the current direction and next steps. PC-001–007 and PC-009 remain the detailed specifications; their requirements, evidence and existing test IDs remain valid unless explicitly amended. This document does not approve hardware changes, firmware uploads or a production protocol revision.
 
 ## 1. What changed
 
@@ -102,6 +102,10 @@ Run tracks in parallel where independent; no dates or committed effort estimates
 | F6 — Mod integration | Document compatible platform protocol and fixture mapping; mock then authorised benign hardware test; dedup/stale/gap recovery; local operation independent of Core | F3/F5; interface permission |
 | F7 — Platform coverage | Separate machine signal measurement and decoder profiles; deterministic/replay bench emulation follows measurement; pass real capture and colour/recognition fixtures separately on each platform | F1/F2 methodology |
 | F8 — Product qualification | Independent standalone install and combined mode; supported hardware/firmware matrix, installation and fault recovery, security, rights and packaging; Core eight-device standard load including recognition, 24h soak and real radio evidence before capacity claim | Applicable earlier gates; original PC-005 acceptance |
+
+### Capture configuration and provisioning
+
+[PC-009](PC-009_Device_Provisioning_and_Configuration.md) is a dedicated workstream shared by both installation paths. A reusable Capture device must support first-time local commissioning, transfer to another supported cabinet, changed Wi-Fi/Core settings and in-cabinet connectivity without reflashing. The proposed local setup portal is independent of Core; normal standalone operation remains independent of Wi-Fi. Prioritise CFG-01–04 during early C6 work without blocking F1 deterministic measurement. Qualify CFG-05/07 with F2/Core, CFG-06 with F5/F6, cross-machine reconfiguration with F7 and applicable CFG-08/09 with F8. Preserve capture deadlines, stable device identity, separate machine history, recovery and credential protection.
 
 ### Core recognition priorities
 
