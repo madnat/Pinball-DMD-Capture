@@ -28,6 +28,10 @@ Added PC-008 as current project direction, evidence snapshot and dependency-base
 
 Added PC-009 with CFG-01–09 for local first-time setup, machine reassignment, Wi-Fi/Core and independent wired connectivity, persistence, remote management, credential protection, recovery and qualification. Update PC-002/005/008 and README; existing firmware, PC-006 wire and PC-007 electrical/interface requirements retained. Scope agreed; engineering parameters and implementation pending. No hardware or test run.
 
+## 0.6 — 2026-12-20 — Custom hardware and USB Capture link
+
+Added PC-010: passive native DMD pass-through, universal input front-end investigation, EasyEDA/LCSC/JLCPCB design workflow, USB-C device/host data plus power, C6 N8 and FPGA feasibility/cost comparison with RP2040 parked. RS-485 retained only as optional accessory broadcast. Updated PC-001/002/003/005/007/008/009 and README; PC-004/006 and PC-006 wire v1.0 unchanged. Hardware and USB gates remain unexecuted, no processor/BOM/PCB release or firmware change.
+
 ## Next revision (planned)
 
 Reconcile current D1/Core run evidence, execute authorised C6 bench gates, validate colour reference vectors and review standalone interfaces before selecting hardware or claiming compatibility.
