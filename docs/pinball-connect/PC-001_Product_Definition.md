@@ -1,6 +1,6 @@
 # PC-001 — Product Definition & Vision
 
-**Revision:** 0.5 | **Date:** 2026-12-19 | **Status:** Draft for review
+**Revision:** 0.6 | **Date:** 2026-12-20 | **Status:** Draft for review
 
 ## 1. Vision
 
@@ -33,16 +33,16 @@ The product is not intended to compete head-to-head with Scorbit or recreate a c
 7. Open, versioned, documented interfaces.
 8. Non-invasive installation; preserve original machine operation.
 9. Acquisition integrity takes precedence over new features.
-10. Expandable hardware and software; optional second cabinet processor.
+10. Custom manufactured Capture PCB and downstream daughterboard; modular product architecture, with C6 and FPGA acquisition options qualified before selection. Development boards are validation tools, not the intended finished product.
 11. Community extensibility through game profiles and integrations.
 12. Affordable scalability: optimise for eight, design for twenty, explore forty.
 13. Capture at the machine, recognise and interpret in Pinball Connect. Cabinet capture firmware remains game-independent within supported display protocols; game profile changes do not require a firmware flash.
-14. Optional open local expansion: distribute full DMD data, CRC and timing to independent receive-only modules over a preferred RS-485 broadcast bus for 2–3 m cabinet runs. Network or server availability must not be needed for local expansion; acquisition integrity comes first.
+14. Preferred short USB-C device-to-host link carries Capture data and 5 V power from the daughterboard/host. Optional receive-only RS-485 distribution remains a separate future accessory candidate; not required for standalone operation. See [PC-010](PC-010_Capture_Hardware_and_USB_Interface.md).
 
 15. Real-time only where necessary: original gameplay remains entirely independent; capture meets the DMD interface deadlines, local expansion prioritises fresh responsive information, and Core prioritises integrity and recognition accuracy with sub-second normal interactive responsiveness. Establish full-frame reliability before optimising; preserve acquisition timestamps regardless of transport delay.
 
 16. Minimum viable cabinet firmware: implement only necessary acquisition, integrity, timing, efficient transport and essential diagnostics. Delegate game intelligence to Core or independent accessory modules. Measure and protect CPU, memory and acquisition timing headroom; avoid redundant protocol stacks and optional processing without demonstrated benefit.
-17. Separate acquisition transport from product integration. Use a common transport-independent binary record model; direct WebSockets preferred for acquisition, MQTT retained as comparative candidate pending evidence. One selected network protocol in initial production firmware; no mandatory broker if direct transport selected.
+17. Separate acquisition transport from product integration. Use a common transport-independent binary record model; direct WebSockets preferred for acquisition, MQTT retained as comparative candidate pending evidence. One selected network protocol on the network-owning device (daughterboard or qualified direct-network Capture variant); no mandatory broker if direct transport selected.
 
 ## 5. Product boundaries
 
@@ -52,7 +52,7 @@ The product is not intended to compete head-to-head with Scorbit or recreate a c
 | Pinball Connect Core | Recognition, sessions, history, events, API and standalone UI | Initial product |
 | Pinball Connect for Home Assistant | Discovery, entities, dashboards and automations | First integration |
 | Pinball Connect Profiles | Game-specific recognition and feature definitions | Initial Fish Tales; extend later |
-| Pinball Connect Expansion | Independent local recognition and protected compatible accessory integration using the candidate RS-485 feed; operates without Core | Parallel standalone product track |
+| Pinball Connect Expansion | Independent local recognition and protected compatible accessory integration using the preferred USB-C daughterboard link or optional independent accessory feed; operates without Core | Parallel standalone product track |
 | Pinball Connect Colour | Downstream colourisation in Core or independent wired daughterboard; browser, network display and in-cabinet LCD/RGB output | Parallel product track; separate release gates |
 
 Other automation platforms (Apple Home, Google Home, SmartThings, Alexa, Homey, Hubitat, Node-RED) may integrate through suitable adapters or open interfaces. Native compatibility is not promised. Matter is an investigation, not the core protocol.
@@ -80,3 +80,4 @@ Working product name and licensing; initial public release scope; profile contri
 | 0.3 | 2026-12-08 | Agreed reliability-first design and differentiated timing expectations. |
 | 0.4 | 2026-12-08 | Agreed minimal firmware, resource headroom and transport-independent acquisition; WebSockets preferred pending tests. |
 | 0.5 | 2026-12-19 | Standalone cabinet and connected paths, colour and mod integration direction; see PC-008. |
+| 0.6 | 2026-12-20 | Custom hardware, passive DMD pass-through and USB-C daughterboard preference; PC-010. |
