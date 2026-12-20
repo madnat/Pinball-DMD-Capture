@@ -24,6 +24,10 @@ Agreed lightweight game-independent cabinet firmware and explicit resource headr
 
 Added PC-008 as current project direction, evidence snapshot and dependency-based forward plan. Establish plug-and-play wired daughterboard for colour display/local mods alongside connected/deluxe Core. Preserve minimal Capture, independent transports and existing evidence/IDs; separately qualify C6 bench/physical trials, real image/CRC compatibility, embedded colourisation, local interface and accessory adapters. Update PC-001/002/003/005/007 and README; PC-004/006 and wire v1.0 unchanged. No firmware, hardware, deployment, merge or test run implied.
 
+## 0.5.1 — 2026-12-20 — Capture provisioning and configuration (draft supplement)
+
+Added PC-009 with CFG-01–09 for local first-time setup, machine reassignment, Wi-Fi/Core and independent wired connectivity, persistence, remote management, credential protection, recovery and qualification. Update PC-002/005/008 and README; existing firmware, PC-006 wire and PC-007 electrical/interface requirements retained. Scope agreed; engineering parameters and implementation pending. No hardware or test run.
+
 ## Next revision (planned)
 
 Reconcile current D1/Core run evidence, execute authorised C6 bench gates, validate colour reference vectors and review standalone interfaces before selecting hardware or claiming compatibility.
