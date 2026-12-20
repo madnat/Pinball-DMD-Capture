@@ -1,8 +1,8 @@
 # PC-008 — Product architecture and forward plan
 
-**Revision:** 0.5.1 | **Date:** 2026-12-20 | **Status:** Agreed product direction; proposed delivery gates for review
+**Revision:** 0.6 | **Date:** 2026-12-20 | **Status:** Agreed product direction; proposed delivery gates for review
 
-Read this first for the current direction and next steps. PC-001–007 and PC-009 remain the detailed specifications; their requirements, evidence and existing test IDs remain valid unless explicitly amended. This document does not approve hardware changes, firmware uploads or a production protocol revision.
+Read this first for the current direction and next steps. PC-001–007, PC-009 and PC-010 remain the detailed specifications; their requirements, evidence and existing test IDs remain valid unless explicitly amended. This document does not approve hardware changes, firmware uploads or a production protocol revision.
 
 ## 1. What changed
 
@@ -11,7 +11,7 @@ The original vision was a network-connected monitor for pinball enthusiasts. Rel
 | Installation | Components | Customer outcome |
 |---|---|---|
 | Plug-and-play cabinet | Capture + wired local daughterboard; optional compatible accessory module | Colourised physical display and/or responsive local mods; no PC, Core, Wi-Fi or internet for normal operation |
-| Connected / deluxe | Capture + network + Core on an existing or dedicated local host | Recognition, scores, ball-in-play, achievements, live browser DMD, history, smart-home integrations, external displays |
+| Connected / deluxe | Capture + USB host/daughterboard + Core, or qualified direct-network Capture | Recognition, scores, ball-in-play, achievements, live browser DMD, history, smart-home integrations, external displays |
 | Combined | The same capture module feeding both paths | Local display/mods work without Core; network services add capabilities without replacing capture |
 
 Both paths are first-class product directions. Neither is a claim of a released product. Standalone colourisation is a separate qualification track, not a prerequisite for the first useful Core recognition release. Core is not mandatory for standalone products; it is required for the connected features it hosts.
@@ -20,14 +20,16 @@ Both paths are first-class product directions. Neither is a claim of a released 
 
 ```mermaid
 flowchart LR
-    A[Original machine DMD controller] -->|Read-only signal tap| B[Pinball Capture]
-    B -->|Independent bounded local full-frame output| C[RS-485 local bus — candidate]
-    C --> D[Local daughterboard]
+    A[Original machine DMD controller] -->|Passive pin-for-pin| P[Native DMD]
+    A -. Read-only signal tap .-> B[Pinball Capture]
+    B -->|USB-C data; host supplies 5 V| D[Local daughterboard / USB host]
+    B -. Optional future RS-485 .-> C[Independent accessory listeners]
     D --> E[Colour engine]
     E --> F[LCD or RGB matrix]
     D --> G[Local recognition / event adapter]
     G --> H[Compatible mod controller]
-    B -->|Independent bounded authenticated binary WebSocket| I[Pinball Connect Core]
+    D -->|Wi-Fi/LAN authenticated binary WebSocket| I[Pinball Connect Core]
+    B -. Optional direct-network variant .-> I
     I --> J[Recognition and game state]
     I --> K[Colour engine or adapter]
     J --> L[Dashboard / history / home automation]
@@ -45,7 +47,9 @@ The three colour output targets are browser, a network-connected physical displa
 | Read-only capture; original gameplay independent; no factory coil control | Retained from rev 0.4 |
 | Keep Capture game-independent, minimal and resource-isolated; preserve pixels, sequence, CRC, timing and gaps | Retained |
 | Authenticated binary WebSocket PC-006 v1.0 for existing Core reference; retain NET comparators until production hardware qualified | Implemented reference, production validation open |
-| Wired full-frame RS-485 path independent of network, candidate under PC-007 | Agreed direction, electrical/wire qualification open |
+| Short USB-C device-to-host link with power and data; RS-485 retained only for optional independent accessory expansion | Preferred direction; electrical, throughput and host qualification open (PC-010 / PC-007) |
+| Custom manufactured Capture PCB with passive native DMD pass-through and platform-qualified input front end | Agreed direction; schematic, parts and qualification pending (PC-010) |
+| C6 N8 lab baseline vs FPGA plus USB implementation; RP2040 parked | Production silicon not selected; compare complete manufactured cost and reliability |
 | Recognition and colourisation run downstream (Core or local daughterboard), not in time-critical capture | Agreed |
 | Game-specific signal decoders and game/colour profiles are separate: electrical protocol differs by platform; semantic recognition and colour assets update independently | Agreed principle; profile interfaces to design |
 | Reuse existing colour ecosystem assets/engines when compatible and licensed; no mandatory conversion or single engine commitment | Agreed direction, technical and rights checks open |
@@ -98,14 +102,14 @@ Run tracks in parallel where independent; no dates or committed effort estimates
 | F2 — Fish Tales / transport | Read-only tap; validate rows, frame orientation, bitplane timing/grouping against scope/display; repeat capture-only vs network load; port PC-006 FULL using bounded queues; verified Core CRC, sequence, explicit gaps, fresh FULL reconnect and retained acquisition headroom; retain D1 baseline | F1 for C6; D1 may continue independently |
 | F3 — Core recognition | Simulator-first annotated replay from Fish Tales; machine/session state, score including player attribution, ball in play, extra ball, ball lock, multiball; then named game achievements; per-feature correctness, false-positive/negative and delay metrics, explicit unknown and gaps; real-play comparison; then HA events | F0 fixtures; real play gate also F2 or qualified D1 |
 | F4 — Colour reference | Golden vectors prove matching representations and permitted asset compatibility; first reproduce a validated animation and dynamic score in host/browser; benchmark memory/latency and compare outputs | F0; physical evidence F2 for real input |
-| F5 — Wired local proof of concept | PC-007 bench receiver, verify full-frame cadence, packet CRC, loss/recovery and local independence; F4 engine on candidate daughterboard driving LCD or RGB matrix; test no Core/Wi-Fi, combined load, measured latency and safe-off; compare cost/installation complexity | F2/F4; electrical qualification EXP-V01–10 |
+| F5 — Wired local proof of concept | PC-010 USB device/host receiver, verify full-frame cadence, packet CRC, loss/recovery and local independence; F4 engine on candidate daughterboard driving LCD or RGB matrix; test no Core/Wi-Fi, combined load, measured latency and safe-off; compare cost/installation complexity | F2/F4; HW/USB qualification PC-010; EXP-V01–10 only if optional broadcast pursued |
 | F6 — Mod integration | Document compatible platform protocol and fixture mapping; mock then authorised benign hardware test; dedup/stale/gap recovery; local operation independent of Core | F3/F5; interface permission |
 | F7 — Platform coverage | Separate machine signal measurement and decoder profiles; deterministic/replay bench emulation follows measurement; pass real capture and colour/recognition fixtures separately on each platform | F1/F2 methodology |
 | F8 — Product qualification | Independent standalone install and combined mode; supported hardware/firmware matrix, installation and fault recovery, security, rights and packaging; Core eight-device standard load including recognition, 24h soak and real radio evidence before capacity claim | Applicable earlier gates; original PC-005 acceptance |
 
 ### Capture configuration and provisioning
 
-[PC-009](PC-009_Device_Provisioning_and_Configuration.md) is a dedicated workstream shared by both installation paths. A reusable Capture device must support first-time local commissioning, transfer to another supported cabinet, changed Wi-Fi/Core settings and in-cabinet connectivity without reflashing. The proposed local setup portal is independent of Core; normal standalone operation remains independent of Wi-Fi. Prioritise CFG-01–04 during early C6 work without blocking F1 deterministic measurement. Qualify CFG-05/07 with F2/Core, CFG-06 with F5/F6, cross-machine reconfiguration with F7 and applicable CFG-08/09 with F8. Preserve capture deadlines, stable device identity, separate machine history, recovery and credential protection.
+[PC-009](PC-009_Device_Provisioning_and_Configuration.md) is a dedicated workstream shared by both installation paths. A reusable Capture device must support first-time local commissioning, transfer to another supported cabinet, changed Wi-Fi/Core settings on the network-owning device and in-cabinet connectivity without reflashing. The proposed local setup portal is independent of Core, hosted by a USB host/daughterboard or supported direct-network Capture; normal standalone operation remains independent of Wi-Fi. Prioritise CFG-01–04 during early C6 work without blocking F1 deterministic measurement. Qualify CFG-05/07 with F2/Core, CFG-06 with F5/F6, cross-machine reconfiguration with F7 and applicable CFG-08/09 with F8. Preserve capture deadlines, stable device identity, separate machine history, recovery and credential protection.
 
 ### Core recognition priorities
 
@@ -130,7 +134,9 @@ For each: exact platform/edition/controller/connector, logic levels, ground, pol
 
 - First: reconcile current D1/Core logs and confirm the C6 firmware build/board identification; obtain separate hardware approval, then execute the two-board deterministic baseline with Wi-Fi disabled and save full logs.
 - In parallel in software: build annotated Fish Tales score/ball/event fixture tests using existing Core and replay; start with known reference vectors for colour CRC representation.
-- Next: C6 stress and real WPC measurement, then PC-006 coexistence. Explore receiving daughterboard and mod adapter without changing Capture until measured.
+- Next: C6 stress and real WPC measurement, then PC-006 coexistence. Test C6 USB device output (radio off), then receiving daughterboard/host and mod adapter; compare FPGA feasibility and complete cost in parallel. See PC-010.
 - At each gate record source SHA, toolchain, configuration, expected vs observed counts, timings, CPU/memory, unexplained loss, raw log checksums and decision. Where a gate fails, isolate the failure rather than lowering integrity criteria. Avoid premature hardware commitment or claimed interoperability.
 
-Keep the stage ordering visible in PC-005; this addendum does not replace its existing T, NET, V or EXP validation cases. Revisit after the first C6 hardware results and first colour reference comparison. 
+Keep the stage ordering visible in PC-005; this addendum does not replace its existing T, NET, V or EXP validation cases. Revisit after the first C6 hardware results and first colour reference comparison.
+
+0.6 — 2026-12-20 — Custom Capture PCB, USB-C daughterboard direction and hardware gates in PC-010; production silicon open.
