@@ -1,6 +1,6 @@
 # PC-005 — Development Roadmap & Validation Strategy
 
-**Revision:** 0.5 | **Date:** 2026-12-19 | **Status:** Draft for review
+**Revision:** 0.5.1 | **Date:** 2026-12-20 | **Status:** Draft for review
 
 ## 1. Starting point and constraints
 
@@ -24,6 +24,10 @@ Scalability tests start at D1 and recur throughout; eight-machine capacity is re
 ### Rev 0.5 forward-plan tracks
 
 [PC-008](PC-008_Product_Architecture_and_Forward_Plan.md) defines gates F0–F8 in addition to (not renumbering) D0–D7 and existing T/NET/V/EXP cases. Immediate work: reconcile source/logs (F0); C6 deterministic and Wi-Fi stress bench (F1); Fish Tales live acquisition and authenticated PC-006 comparison (F2); annotated Core recognition for score, ball, extra ball, lock and multiball, then achievements (F3). Begin colour reference/CRC and rendering fixture work in parallel (F4), followed by wired daughterboard (F5), compatible local mod adapter (F6) and measured cross-platform decoder qualification (F7). Separate standalone and connected product qualification (F8). D1 firmware and earlier experiments remain reference baselines. No multi-machine feature expansion needed before first-game recognition; maintain isolation and replay benchmarks.
+
+### Capture provisioning workstream (CFG-01–09)
+
+[PC-009](PC-009_Device_Provisioning_and_Configuration.md) defines the device provisioning backlog for both product paths. Prioritise CFG-01–04 (versioned storage, protected setup AP, mobile browser portal, machine profile/reassignment) in early C6 development without replacing or blocking F1 deterministic capture proof. CFG-05/07 accompany F2/Core device registry; CFG-06 accompanies F5/F6; verify supported-machine moves at F7; applicable reset/migration and regression cases CFG-08/09 are part of F8. Trace FR-CAP-003–006 to CFG acceptance evidence. Preserve existing gate and test IDs.
 
 ## 3. Simulator and test data
 
@@ -136,3 +140,4 @@ Maintain documentation in `docs/pinball-connect/`. Core code resides at `apps/pi
 0.3 — 2026-12-08 — T1–T12 reliability investigation, differentiated latency gates and full-frame-first optimisation.
 0.4 — 2026-12-08 — NET-01–10 comparison, resource headroom and transport-neutral Core development.
 0.5 — 2026-12-19 — PC-008 dependency-based forward plan; separate standalone and connected milestones, C6 and colour/mod gates.
+0.5.1 — 2026-12-20 — Add CFG-01–09 provisioning workstream with independent validation and release gates.
