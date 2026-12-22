@@ -1,0 +1,138 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pinball Core · Live capture</title>
+<style>
+*{box-sizing:border-box}body{background:#101419;color:#eaeef3;font:15px system-ui;margin:0}main{max-width:1140px;padding:4vh 4vw;margin:auto}header,section,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #323942;padding-bottom:18px}strong{font-size:20px}small,label,footer{color:#a8b4c2;font-size:13px}h1{letter-spacing:-.035em;font-weight:530;font-size:clamp(24px,3vw,36px)}b{color:#ffac67;font:600 16px monospace}#stage{height:clamp(130px,31vw,356px);background:#100805;border:1px solid #593720;display:grid;place-items:center;border-radius:10px;padding:1.2%}canvas{width:100%;display:block}button,select{background:#222b35;color:inherit;border:1px solid #43505c;font:inherit;border-radius:6px;padding:8px 13px;cursor:pointer}button:hover,select:hover{border-color:#ffc183}#play{color:#211306;background:#ffab65;font-weight:600;min-width:85px}input{accent-color:#ffab65;width:100%;margin:18px 0}nav{justify-content:flex-start}nav span{margin-left:auto}article{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:14px;margin:24px 0;padding:18px;background:#191f27;border-radius:9px}output{display:block;font:17px monospace;color:#f1f4fa;margin-top:6px}footer{border-top:1px solid #333d48;padding-top:16px}#flag{color:#aee0cf}
+</style>
+<style>main{padding-top:22px}article{margin:14px 0}nav{margin:14px 0}button:disabled{opacity:.45;cursor:default}#flag{font-weight:600}#stage{height:auto;min-height:140px}canvas{max-height:36vh;object-fit:contain}#history{font:13px monospace;color:#bdcedc;line-height:1.8}#recognition{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}#recognition output{color:#ffbf84}#stats{line-height:1.8}#result{font-size:14px}button.active{color:#211306;background:#ffab65}</style>
+<main><header><strong>Pinball Core <small> / DMD mirror</small></strong><span id="flag">Connecting…</span></header>
+<nav><label>Test mode <select id="benchMode" style="padding:9px;border-radius:7px;background:#19232c;color:white;border:1px solid #738697"><option value="realistic" selected>Realistic · 2 s idle</option><option value="stress">Stress · no pause + faults</option></select></label><button id="test" class="active" disabled>Run board test</button><button id="continuous" disabled>Start continuous test</button><button id="stop" hidden>Stop after this run</button><button id="replay">Replay test pattern</button><button id="live">Live mirror</button><span id="result"></span></nav>
+<div id="night" style="background:#19232c;border-radius:9px;padding:14px 18px;margin-bottom:15px;line-height:1.7">
+<section><strong style="font-size:16px">Overnight diagnostics</strong><span id="phase"></span><a id="csv" hidden style="color:#ffbf84" download="pinball-runs.csv" href="/runs.csv">Download CSV</a></section>
+<div id="totals"></div><small id="errors"></small><div id="failure" style="color:#ffbf84"></div></div>
+<style>
+#signalPanel{padding:13px 16px;margin:12px 0;background:#19232c;border-left:4px solid #ffad76;border-radius:6px}
+#signalPanel small{display:block;margin-bottom:4px}
+#machine{font-size:clamp(18px,2.2vw,25px);color:#ffbf84}
+#scheduled{font-size:16px}#signalInfo{margin-top:5px;color:#c9d5df;font-size:14px}
+tr.current{background:#33302a;box-shadow:inset 3px 0 #ffad76}
+</style>
+<div id="signalPanel" aria-live="polite"><section><div><small id="signalLabel">Detected signal</small><strong id="machine">Waiting for the C6</strong></div><div><small>Emulator schedule</small><strong id="scheduled">—</strong></div></section><div id="signalInfo"></div></div>
+<section><small id="source">PC-006 v1.1 · Wi-Fi</small><b id="geometry">Waiting for frames</b></section>
+<div id="stage"><canvas id="dmd" width="1280" height="320" aria-label="Four-level grayscale display"></canvas></div>
+<article id="recognition">
+<label>Scene ID<output id="scene"></output></label><label>Animation<output id="animation"></output></label><label>In order<output id="streak"></output></label><label>Matched frames<output id="hits"></output></label><label>Full sweeps<output id="complete"></output></label></article>
+<style>table{width:100%;border-collapse:collapse;font:14px system-ui;font-variant-numeric:tabular-nums}td,th{padding:7px 9px;text-align:left;white-space:nowrap;border-bottom:1px solid #333d48}th{color:#a8b4c2;font-weight:500}.pass{color:#aee0cf}.warn{color:#ffad76}</style>
+<section><strong>Live signal profiles</strong><small>100 frames per input · Whitestar 1 µs · four-wire bench</small></section>
+<div style="overflow:auto;margin:10px 0"><table><thead><tr><th>Scheduled input</th><th>Detected by C6</th><th>Lock ms</th><th>Frames</th><th>Matched</th><th>Frame Hz</th><th>RCLK µs</th><th>Delay µs</th><th>RDATA high µs</th><th>RCLK during high</th><th>Probes rejected</th><th>Agree / scans</th><th>Result</th><th>Continuous pass / fail</th></tr></thead><tbody id="profiles"></tbody></table></div>
+<small>Lock measures the first marker to confirmed acquisition, including DMA buffering. Realistic releases lock between profiles. Stress adds three startup faults. RCLK · Typical / longest interval within a scan. Delay measures the first row after RDATA. Data East and Sega overlap. Even timing matches three Stern recordings. Source labels follow the test schedule. A timing pass requires 100 matching images and at least 97 of 100 agreeing scans.</small>
+<details style="margin:14px 0 22px;color:#c9d5df;line-height:1.6">
+<summary style="cursor:pointer;color:#ffbf84">What can the four wires identify?</summary>
+<p><strong>Long row</strong> · Data East’s Lethal Weapon 3, Star Wars and Rocky and Bullwinkle share this pattern with Sega’s GoldenEye. Their normal rows take about 392 µs and an extended row takes about 652 µs.</p>
+<p><strong>Even rows</strong> · The Lord of the Rings, The Simpsons Pinball Party and Playboy from Stern showed regular intervals near 390 µs.</p>
+<small>The detector recognises timing families. It cannot name a game or distinguish Data East from Sega. Whitestar uses the recorded 1 µs lead in both modes. Delay includes receiver interrupt latency. Two of the seven recordings supported row timing analysis only. Lock requires three consistent scans. Timing votes show agreement with the previous detector. Expect zero overlapping clocks for Data East/Sega and one for Whitestar. The three startup probes test short markers, missing rows and extra clocks.</small>
+</details><section><strong>Diagnostics</strong><small id="stats"></small></section>
+<article><label>Sequence<output id="seq"></output></label><label>Uptime · µs<output id="uptime"></output></label><label>Image CRC<output id="image"></output></label><label>Gray CRC<output id="gray"></output></label><label>Shape CRC<output id="shape"></output></label></article>
+<p id="diag"></p><div id="history"></div>
+<footer><span>Emulator library · 300 scenes · 4 ordered frames confirm motion</span><span>Board test · 20 s warm-up · 800 frames · 8 sweeps</span></footer></main>
+<script>
+/*RENDER*/
+const el=id=>document.getElementById(id),c=el('dmd');
+let mode=false,frames=[],start=0,last='',requesting=false;
+function show(s){
+ const key=mode+'-'+s.uptime+'-'+s.image;
+ if(key===last)return;
+ last=key;
+ for(const k of ['scene','animation','streak','hits','complete','seq','uptime','image','gray','shape'])el(k).textContent=s[k]??'—';
+ el('history').textContent='Recent animations  ·  '+(s.history||[]).join('   /   ');
+ el('geometry').textContent=s.w?s.w+' × '+s.h:'Waiting for frames';
+ if(!s.pixels){c.getContext('2d').clearRect(0,0,c.width,c.height);return}
+ const a=atob(s.pixels);
+ if(c.width!==s.w*10||c.height!==s.h*10){c.width=s.w*10;c.height=s.h*10}
+ drawDmd(c,j=>(a.charCodeAt(j>>2)>>(6-2*(j%4)))&3,s.w,s.h);
+}
+async function command(path){
+ mode=false;requesting=true;el('continuous').disabled=el('stop').disabled=true;
+ try{
+  const r=await fetch(path,{method:'POST',headers:{'X-Bench':'run','X-Mode':el('benchMode').value}});
+  if(!r.ok)alert('Core is busy or offline. Check the live status.');
+ }catch{alert('Could not reach Core.')}
+ finally{requesting=false}
+}
+el('continuous').onclick=()=>command('/continuous');
+el('stop').onclick=()=>command('/stop');
+el('test').onclick=async()=>{
+ mode=false;requesting=true;el('test').disabled=true;
+ try{const r=await fetch('/test',{method:'POST',headers:{'X-Bench':'run','X-Mode':el('benchMode').value}});if(!r.ok)alert('Wait for live capture to be idle, then try again.')}
+ finally{requesting=false}
+};
+el('live').onclick=()=>{mode=false};
+el('replay').onclick=async()=>{
+ if(!frames.length)frames=await (await fetch('/replay')).json();
+ start=performance.now();mode=true;
+};
+function play(){
+ if(mode){
+  let us=(performance.now()-start)*1000%(frames.at(-1).uptime-frames[0].uptime+60000);
+  let i=0;while(i+1<frames.length&&frames[i+1].uptime-frames[0].uptime<=us)i++;
+  show(frames[i]);el('stats').textContent='Synthetic · '+(i+1)+' / '+frames.length;
+ }
+ requestAnimationFrame(play)
+}
+const labels={DE16:'Data East 128 × 16',DE32:'Data East 128 × 32',SEGA32:'Sega 128 × 32',WHITESTAR:'Stern Whitestar',WPC:'Bally / Williams WPC',GTS3:'Gottlieb System 3',SAM:'Stern SAM',SEGA64:'Sega 192 × 64'};
+const signals={DE16:'Data East 128 × 16',LONG32:'Data East / Sega · long row',EVEN:'Stern Whitestar-like · even rows',ROW2:'Unresolved two-pass signal',WPC:'Bally / Williams WPC',GTS3:'Gottlieb System 3',SAM:'Stern SAM',SEGA64:'Sega 192 × 64'};
+const details={DE16:'16 rows · 2 passes',LONG32:'Matches Data East and Sega GoldenEye · manufacturer unresolved',EVEN:'Matches Stern LOTR, TSPP and Playboy · timing only',ROW2:'Timing inconclusive',WPC:'128 × 32 · 3 scans',GTS3:'128 × 32 · 3 fast scans',SAM:'128 × 32 · 4 weighted passes',SEGA64:'64 rows · 2 passes'};
+function signal(s){
+ const entry=Object.entries(s.profiles||{}).filter(([,r])=>r.detected).at(-1);
+ const [id,r]=entry||[];
+ const active=s.status==='running'&&entry;
+ el('signalLabel').textContent=mode?'Synthetic reference':active?'Detected signal':entry?'Last detected signal':'Detected signal';
+ el('machine').textContent=mode?'Replay · no machine identification':entry?(signals[r.detected]||'Unknown signal'):'Waiting for a signal';
+ el('scheduled').textContent=!mode&&entry&&labels[id]?labels[id]:'—';
+ el('signalInfo').textContent=mode?'Choose Live mirror to see the capture board’s detection.':entry?(details[r.detected]||'Unclassified input')+(r.samples?' · '+r.normal+' µs typical / '+r.peak+' µs longest · '+(r.lead??'—')+' µs marker delay · '+r.high+' µs high · '+r.overlap+' overlapping clocks · '+r.votes+'/'+r.samples+' scans':'')+(r.detected!==r.expected?' · Schedule mismatch':''):'Run board test to cycle through all eight emulator profiles.';
+ return active?id:null;
+}
+let prior='';
+function table(s,n){
+ const active=signal(s);
+ const key=JSON.stringify([s.profiles,n.profiles,s.status,s.busy]);
+ if(key===prior)return;
+ prior=key;
+ const body=el('profiles');body.replaceChildren();
+ for(const [id,r] of Object.entries(s.profiles)){
+  const counts=n.profiles?.[id];
+  const tr=body.insertRow();if(id===active)tr.className="current";
+  const result=r.passed?'Pass':!r.frames?'—':r.detected!==r.expected||r.hits!==r.frames||r.frames>=100||(!s.busy&&s.status==='waiting')?'Check':'Receiving';
+  for(const text of [labels[id]||id,signals[r.detected]||(r.detected?'Unknown':'—'),r.lock_us?(r.lock_us/1000).toFixed(2):'—',r.frames,r.hits,r.fps||"—",r.samples?r.normal+" / "+r.peak:"—",r.lead??"—",r.high??"—",r.overlap??"—",r.probes?r.probes+"/3":"—",r.samples?r.votes+"/"+r.samples:"—",result,counts?counts.passed+' / '+counts.failed:'—']){
+    const cell=tr.insertCell();cell.textContent=text;cell.className=text==='Pass'?'pass':text==='Check'?'warn':'';
+  }
+ }
+}
+async function tick(){
+ try{
+  const s=await (await fetch('/state')).json();
+  el('benchMode').disabled=!!(requesting||s.busy);
+  if(s.busy&&s.mode)el('benchMode').value=s.mode;
+  el('test').disabled=requesting||s.busy||s.status!=='waiting';
+  const n=s.night||{};table(s,n);
+  el('continuous').hidden=!!n.active;
+  el('continuous').disabled=el('test').disabled;
+  el('stop').hidden=!n.active;
+  el('stop').disabled=requesting||s.stopping;
+  el('phase').textContent=n.active&&s.stopping?'Stopping after this run':(n.state||'Ready');
+  el('csv').hidden=!n.runs;
+  el('totals').textContent=n.started?[n.mode||'Previous',n.runs+' attempts',(n.runs-n.failed)+' passed',n.failed+' failed',n.frames+' frames',n.hits+' matched',n.complete+' sweeps'].join(' · '):'Repeats 800-frame tests until stopped. Keep Core running on the Mac.';
+  el('errors').textContent=n.started?'Started '+n.started.replace('T',' ')+' · Updated '+n.updated.replace('T',' ')+' · '+n.missing+' missing frames · '+n.gaps+' gaps · '+n.invalid+' invalid · '+n.connections+' reconnects · '+n.capture_errors+' capture errors · '+n.local_drops+' local drops':'';
+  el('failure').textContent=n.lastFailure?'Last failure · '+n.lastFailure:'';
+  el('flag').textContent=mode?'Replay · looping':'Live · '+s.status+(s.frames&&s.status!=='running'?' · last frame held':'');
+  el('source').textContent=mode?'Synthetic C6 reference':'PC-006 v1.1 · Wi-Fi';
+  el('result').textContent=(s.mode?s.mode+' · ':'')+(s.test||'Ready for testing');
+  const d=s.diag||{};
+  el('diag').textContent='Live C6 · capture errors '+(d.capture_errors??'—')+' · local drops '+(d.local_drops??'—')+' · queue peak '+(d.queue_high_water??'—')+' / '+(d.queue_capacity??'—');
+  if(!mode){
+   show(s);el('stats').textContent=s.frames+' frames · '+s.segments+' segments · '+s.gaps+' gaps · '+s.invalid+' invalid · '+s.connections+' connections';
+  }
+ }catch{el('flag').textContent='Core unavailable';el('signalLabel').textContent='Offline · last displayed signal';el('test').disabled=true}
+ setTimeout(tick,document.hidden?1500:mode?400:24)
+}
+play();tick()
+</script>

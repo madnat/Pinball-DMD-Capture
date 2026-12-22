@@ -1,0 +1,5 @@
+Test,USB frames,Wi-Fi frames,Recognised,Completed sequences,Wi-Fi gaps,Invalid,Matched profiles,Whitestar votes,Whitestar acquisition ms
+175 ms read pause,800,800,800,8,0,0,8,100,43.944
+285 ms read pause,800,800,800,8,0,0,8,100,43.944
+stress,800,800,800,8,0,0,8,100,43.957
+realistic,800,800,800,8,0,0,8,100,40.052

@@ -1,0 +1,12 @@
+outputs/
+**/build*/
+**/sdkconfig
+**/sdkconfig.*
+!**/sdkconfig.defaults
+**/private.h
+**/replay_local.h
+c6/main/raster.hpp
+*.cobs
+*.raw
+*.log
+*.bin

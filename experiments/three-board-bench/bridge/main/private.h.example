@@ -1,0 +1,3 @@
+#pragma once
+#define BENCH_SSID "Pinball-Core-Bench"
+#define BENCH_KEY "replace-this-locally"
