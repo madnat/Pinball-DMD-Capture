@@ -1,5 +1,7 @@
 # PC-006 v1.1 bench stream
 
+[Capture engineering journal and daughterboard integration guide](CAPTURE-ENGINEERING-JOURNAL.md)
+
 The yellow C6 writes UART0 at 2,000,000 baud, 8N1. Each record uses COBS and ends in zero. The ESP32 validates the record and forwards the decoded bytes over TCP port 6006. Read 88 header bytes then payload length plus four bytes. TCP segmentation is independent of record boundaries. All integers are unsigned and big endian.
 
 | Offset | Bytes | Meaning |

@@ -1,5 +1,7 @@
 # Three-board DMD capture bench
 
+[Capture engineering journal and daughterboard integration guide](CAPTURE-ENGINEERING-JOURNAL.md)
+
 This independent experiment pairs two ESP32-C6 boards with an ESP32 Wi-Fi bridge and a local Pinball Core dashboard. The [earlier C6 lab](../esp32-c6-parlio/) remains available. See [bench findings](JOURNAL.md) and [PC-006 v1.1](PROTOCOL.md).
 
 ## Run the dashboard without boards

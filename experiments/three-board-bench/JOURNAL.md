@@ -1,5 +1,7 @@
 # Bench journal · 22 December 2026 GMT
 
+[Capture engineering journal and daughterboard integration guide](CAPTURE-ENGINEERING-JOURNAL.md)
+
 The setup used two 8 MB C6 boards and a classic ESP32 bridge, ESP-IDF v6.0.2 and the macOS harness in [README.md](README.md). The recorded tests were made with local USB identities and network credentials. This public snapshot takes those values from the environment and a private header. The test harness resets the blue board first, then the yellow board during the quiet interval. The dashboard's reference fixture is regenerated from the bench pattern formula. Raw USB streams, flash dumps, board identifiers and cabinet captures stay local.
 
 ## Timing and acquisition
