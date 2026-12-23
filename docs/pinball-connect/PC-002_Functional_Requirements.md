@@ -1,6 +1,6 @@
 # PC-002 — Functional Requirements Specification
 
-**Revision:** 0.6 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+**Revision:** 0.7 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
 
 **Product scope · [PC-008](PC-008_Product_Tiers.md).** FR-CAB applies to Connect. The session, player, achievement, history, dashboard and integration requirements apply to Plus. Device identity, continuity and health span both tiers.
 
@@ -58,6 +58,8 @@ Owner installs a capture device and service, associates a physical machine with 
 | FR-CAB-005 | Must | Verify firmware authenticity and recovery after interrupted updates. Restore firmware and profile independently. |
 | FR-CAB-006 | Must | Boot configured units into station-only operation. Allow one deliberate commissioning session without erasing credentials. Never reopen setup solely on network failure. |
 | FR-CAB-007 | Must | Provide a local button with a separate reset confirmation, cancellation and stuck-button protection. Preserve device identity. |
+| FR-CAB-008 | Must | Supply the capture C6 from the daughterboard in production. Reserve an S3-controlled switch on the C6 supply branch. Keep the S3 powered when that branch is off. |
+| FR-CAB-009 | Must | Keep commissioning, credentials and owner reset on the S3. Support a live capture check during setup. Separate power intent, measured supply and communication health. A deliberate C6 interruption must break continuity and suppress stale cues. |
 
 ## 3. Fish Tales candidate feature catalogue
 

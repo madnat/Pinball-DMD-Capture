@@ -1,5 +1,5 @@
 # Pinball Connect and Pinball Connect Plus
-PC-008 · Adopted product architecture · Revision 0.6 · 23 December 2026
+PC-008 · Adopted product architecture · Revision 0.7 · 23 December 2026
 
 **Decision.** Build one cabinet product per machine. Make Plus an optional local service that adds recognition, history and multi-machine integration. The same daughterboard and firmware support both tiers. Turning off Plus leaves all standalone features available.
 
@@ -60,7 +60,11 @@ The S3 owns both modes. A configured cold boot enters operation directly. Setup 
 | 10 to under 20 seconds | Steady red. Release and tap for 80–1,000 ms within five seconds while red flashes to reset |
 | 20 seconds or more, boot-held input or confirmation timeout | Ignore or cancel |
 
-Commissioning lasts up to five minutes. Settings save or explicit exit restarts a configured unit in operation. At timeout, a configured unit reboots normally and a blank unit closes Wi-Fi until the next setup gesture or power cycle. Reset clears customer Wi-Fi and PCP preferences, retaining hardware identity. The C6 never depends on this transition.
+Commissioning lasts up to five minutes. Settings save or explicit exit restarts a configured unit in operation. At timeout, a configured unit reboots normally and a blank unit closes Wi-Fi until the next setup gesture or power cycle. Reset clears customer Wi-Fi and PCP preferences, retaining hardware identity. The S3 owns setup and reset. The C6 has no commissioning role.
+
+### Daughterboard-supplied C6 power
+
+In production the daughterboard supplies both processors from one cabinet input. Reserve an S3-controlled switch for the C6 branch only. The proposed default keeps capture powered through setup, operation and S3 resets. This preserves the live link check. Independent USB supplies remain a development exception. The [power design](PC-003_Technical_Architecture.md#capture-power-provision) and [hardware gates](PC-005_Development_Roadmap.md) precede any implementation. The current firmware does not drive a power switch.
 
 The one-client HTTP prototype still exposes credentials and administrative actions to nearby users during setup. Physical activation narrows exposure. Authenticated configuration and protected transfer remain release gates. See [firmware and acceptance procedure](https://github.com/madnat/Pinball-ESP32-Daughterboard/blob/0412f674f934a3f85d821cc47af0c7883efab0e7/COMMISSIONING.md).
 

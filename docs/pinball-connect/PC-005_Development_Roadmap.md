@@ -1,6 +1,6 @@
 # PC-005 — Development Roadmap & Validation Strategy
 
-**Revision:** 0.6 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+**Revision:** 0.7 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
 
 **Product scope · [PC-008](PC-008_Product_Tiers.md).** Deliver the cabinet path independently of Plus. D1–D6 cover the host and shared validation. Local triggers do not depend on the optional D7 full-frame bus.
 
@@ -17,6 +17,10 @@ Fish Tales is the first development target. Prior acquisition investigations est
 | V-CAB-03 | FR-CAB-004 | Compare classic and S3 across all eight profiles with PCP offline, slow and reconnecting. Record internal heap, queue peak, stalls and loss. |
 | V-CAB-04 | FR-CAB-005 | Spare-board power interruption during each update and independent rollback. |
 | V-CAB-05 | FR-CAB-006/007 | Verify cold boot, one-shot re-entry, wrong credentials, no automatic portal during outages, timeout with and without settings, PCP isolation and recovery. Test boot-held input, bounce, cancellation and confirmed erase. Compare heap and queue peaks in both modes. |
+| V-CAB-06 | FR-CAB-008 | Before PCB approval review power paths, enable bias, input isolation and USB coexistence. On a spare prototype scope both rails during cold start, S3 reset, setup, owner reset and commanded C6 off/on. Check load, inrush, decay, backfeed and brownout margins against selected component limits. Require no S3 restart, unintended C6 power pulse or disturbance to the DMD source. |
+| V-CAB-07 | FR-CAB-009 | Verify commissioning with C6 present, absent and deliberately off. A missing DMD signal, Wi-Fi or PCP must never trigger switching. In a controlled service test verify one discontinuity, no stale cues, new C6 boot identity and fresh STATE then FULL before resuming recognition. Also test S3-only restart with the C6 boot unchanged. |
+
+These are pending hardware gates. Independently USB-powered boards cannot qualify a switched supply.
 
 ## 2. Delivery increments
 

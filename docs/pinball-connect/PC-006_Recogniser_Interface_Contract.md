@@ -1,6 +1,6 @@
 # PC-006 — Capture Interface Contract (formerly Recogniser Interface Contract)
 
-**Revision:** 0.5 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+**Revision:** 0.7 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
 
 **Product scope · [PC-008](PC-008_Product_Tiers.md).** PC-006 defines the game-independent frame input. Local recognition is downstream of this input. No local event changes the native image or replaces a frame.
 
@@ -15,6 +15,12 @@ Optional local modules receive full DMD data independently over the proposed PC-
 ### Two distinct links
 
 Use the [PC-006 grayscale v1.1 bench mapping](../../experiments/three-board-bench/PROTOCOL.md) on the one-way C6 UART. Do not send network handshakes to the C6. Preserve device, boot, epoch, sequence and source timing. The S3 fans out to independent local and optional network consumers. TCP 6006 is the bench transport. The following WebSocket and MQTT candidates concern only the Plus link. A network disconnect must not restart capture or interrupt local cues.
+
+### Power and restart boundaries
+
+The production C6 receives power from the S3 daughterboard. Power control is local hardware, outside PC-006. No configuration traffic or reset command is added to the one-way stream. Distinguish requested rail state, verified power-good if fitted, valid UART traffic, DMD activity and machine power. Without feedback the measured rail state is unknown.
+
+On deliberate C6 power removal, mark a discontinuity, discard partial UART data, flush queued stale frames and cancel pending matches. On restoration require a new source boot identity and valid STATE. A waiting STATE can prove communication. Require a running epoch and verified FULL before recognition resumes. If only the S3 restarts, the C6 may retain its boot identity. Rejoin at a fresh STATE boundary without inventing a source reboot or replaying old cues. Report any missed interval as uncertain.
 
 ## 2. Evidence baseline
 

@@ -31,3 +31,7 @@ Added PC-008. Updated PC-001 through PC-007 for Connect and optional Plus. The C
 ## 0.6 — 2026-12-23 — Physical commissioning and reset
 
 Updated PC-002, PC-003, PC-005 and PC-008. Added FR-CAB-006/007 and V-CAB-05. Configured S3 units start without a setup network. Added the GPIO4 button, two-step reset, bounded setup window, new build measurements and recovery tests. No C6 change. Physical validation pending.
+
+## 0.7 — 2026-12-23 — Daughterboard-supplied capture power
+
+Updated PC-002, PC-003, PC-005, PC-006 and PC-008. Added FR-CAB-008/009 and V-CAB-06/07. The S3 retains commissioning. Reserve hardware for switching only the C6 supply. Documented separate boot identities, recovery and bench power exceptions. Documentation only, with no switch fitted or firmware behaviour changed.

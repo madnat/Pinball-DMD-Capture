@@ -1,6 +1,6 @@
 # PC-003 — Technical Architecture & Non-Functional Requirements
 
-**Revision:** 0.6 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+**Revision:** 0.7 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
 
 **Product scope · [PC-008](PC-008_Product_Tiers.md).** The cabinet boundary now includes two processors. Core refers to the optional Plus service. The same cabinet must work with it disconnected.
 
@@ -10,8 +10,13 @@ One C6 and one ESP32-S3 N16R8 per machine. The daughterboard reads PC-006 v1.1 a
 
 ```mermaid
 flowchart TD
-  A[Original DMD controller] -->|Read-only signals| B[Capture C6]
-  B -->|PC-006 v1.1| S[Connect S3]
+  P[Cabinet supply] --> R[Daughterboard power input]
+  R -->|Unswitched branch| S[Connect S3]
+  R --> SW[Provision for C6 load switch]
+  S -. Enable control .-> SW
+  SW -->|Capture supply| B[Capture C6]
+  A[Original DMD controller] -->|Read-only signals| B
+  B -->|PC-006 v1.1| S
   S -->|Local cues| L[Accessory event receiver]
   S -->|Opt-in frame stream| D[Pinball Connect Plus]
   D --> E[(Local persistent database)]
@@ -22,9 +27,27 @@ flowchart TD
   H -. Local protected drivers .-> I[Accessory lights / motors / animations]
 ```
 
+### Capture power provision
+
+**Adopted topology.** The cabinet supplies the daughterboard, which supplies the C6. Both normally power up and down together. Separate USB supplies are a bench arrangement only. Reserve a controllable C6 supply branch so a future service operation can remove C6 power without dropping the S3 or the original machine electronics. Processor resets can still occur separately.
+
+**Proposed implementation for schematic review.** Reserve a high-side load-switch footprint, an S3 control net named `C6_PWR_EN`, common ground, test points before and after the switch and an optional power-good input. The GPIO drives the switch control only. Switching the capture supply is distinct from driving the C6 chip-enable pin. Keep the UART and the reserved return path independent of power control.
+
+| Condition | Intended C6 supply behaviour |
+|---|---|
+| Power applied or S3 GPIO high impedance | Proposed hardware default on, with a defined bias and no unintended enable pulse during S3 reset |
+| Initial setup, re-entry or S3 owner reset | Keep on so the portal can test fresh PC-006 records. Owner reset clears S3 settings only |
+| Operation, including offline play, missing DMD signal or PCP outage | Keep on. Never infer a stalled C6 from absent images alone |
+| Future explicit service cycle | Invalidate stream state, isolate signals as required, interrupt only the C6 branch, restore and verify a new boot and fresh data |
+| Cabinet supply removed | Both boards lose power. Prevent alternate supply paths |
+
+Review the rail voltage and injection point against the actual C6 module or development board. Size the switch and regulator from measured peak current, voltage drop, startup inrush and thermal limits. Verify discharge and minimum off time, reverse-current blocking, fault handling and safe behaviour during brownout. Check every powered interface for backfeed, including DMD inputs and level shifters, UART pull-ups, USB/debug and optional expansion. Do not combine USB VBUS and the daughterboard supply without a reviewed isolation or power-selection circuit. Verify the original machine remains unaffected with the capture rail off.
+
+No switch part, GPIO number, control polarity, delay or recovery policy is frozen. No automatic retries, remote switching API or mode-dependent shutdown are authorised by this provision. See [load-switch design considerations](https://www.ti.com/document-viewer/lit/html/SSZTBN7/GUID-EB2D4EED-4BEF-4D6A-99E0-BB4E26FF16E2) and V-CAB-06/07 in [PC-005](PC-005_Development_Roadmap.md).
+
 ### S3 operating boundary
 
-The C6 begins acquisition independently. Keep the single PC-006 UART and common ground. Reserve space for a future return channel at PCB layout review. Leave it unconnected and unassigned for now. No C6 setup, reset or credential handling is required.
+Once powered, the C6 starts acquisition without waiting for the S3, commissioning, Wi-Fi or Plus. Keep the single PC-006 UART and common ground. Reserve space for a future return channel at PCB layout review. Leave it unconnected and unassigned for now. No C6 setup, reset or credential handling is required.
 
 One S3 image selects its role on boot. An unconfigured board or a one-use software restart request enters commissioning. A configured board otherwise enters operating mode, including after a failed Wi-Fi join. Do not persist a permanent setup flag. A successful save restarts with the new settings.
 
