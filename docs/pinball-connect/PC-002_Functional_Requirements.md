@@ -1,6 +1,8 @@
 # PC-002 — Functional Requirements Specification
 
-**Revision:** 0.2 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.5 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+
+**Product scope · [PC-008](PC-008_Product_Tiers.md).** FR-CAB applies to Connect. The session, player, achievement, history, dashboard and integration requirements apply to Plus. Device identity, continuity and health span both tiers.
 
 Related: PC-001 vision; PC-003 quality requirements; PC-004 data contracts; PC-005 tests; PC-006 capture interface; PC-007 local expansion. The priorities below are proposed formalisation of agreed direction. Must describes the intended core product, not necessarily the first prototype.
 
@@ -44,6 +46,16 @@ Owner installs a capture device and service, associates a physical machine with 
 | FR-EXP-002 | Future | Provide independent receive-only local full-frame DMD broadcast with CRC and timing, usable without Wi-Fi, MQTT or Core; multiple modules may consume the same feed. |
 | FR-CAP-001 | Must | Ingest game-independent pixel data, CRC, frame sequence and timing; recognise game-specific content centrally without requiring firmware flashing for profile changes. |
 | FR-CAP-002 | Must | Preserve frame transitions, dwell and explicit continuity loss under generic network optimisation; never confuse omitted identical frames with missing frames. |
+
+### Standalone cabinet acceptance
+
+| ID | Priority | Observable acceptance |
+|---|---|---|
+| FR-CAB-001 | Must | Commission by phone, check fresh records, disable streaming by default and reset ownership settings without changing unit identity. |
+| FR-CAB-002 | Must | Import one active bounded data profile without flashing. Reject damaged or incompatible replacements and retain the last valid profile. |
+| FR-CAB-003 | Must | Verify scene and short sequence triggers offline. Deduplicate dwell frames and cancel partial sequences on loss or epoch change. |
+| FR-CAB-004 | Must | Isolate PCP and accessory queues. Losing PCP must not stop local matching or delay the C6. Report uncertain intervals explicitly. |
+| FR-CAB-005 | Must | Verify firmware authenticity and recovery after interrupted updates. Restore firmware and profile independently. |
 
 ## 3. Fish Tales candidate feature catalogue
 

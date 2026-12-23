@@ -1,6 +1,8 @@
 # PC-007 — Local Expansion Interface Contract
 
-**Revision:** 0.3 | **Date:** 2026-12-08 | **Status:** Agreed architecture; proposed electrical and wire details, unvalidated
+**Revision:** 0.5 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+
+**Product scope · [PC-008](PC-008_Product_Tiers.md).** This optional full-frame bus is distinct from the planned Connect accessory event output. Each physical effect has one configured owner. The event interface is not electrically specified here.
 
 Related: [PC-001](PC-001_Product_Definition.md), [PC-003](PC-003_Technical_Architecture.md), [PC-006](PC-006_Recogniser_Interface_Contract.md).
 

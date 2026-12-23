@@ -1,6 +1,8 @@
 # PC-001 — Product Definition & Vision
 
-**Revision:** 0.4 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.5 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+
+**Product scope · [PC-008](PC-008_Product_Tiers.md).** Connect is the standalone C6 and S3 cabinet product. Plus (PCP) is the optional host. Existing references to Core mean the Plus service.
 
 ## 1. Vision
 
@@ -33,15 +35,15 @@ The product is not intended to compete head-to-head with Scorbit or recreate a c
 7. Open, versioned, documented interfaces.
 8. Non-invasive installation; preserve original machine operation.
 9. Acquisition integrity takes precedence over new features.
-10. Expandable hardware and software; optional second cabinet processor.
+10. Expandable hardware and software; dedicated S3 daughterboard alongside the C6.
 11. Community extensibility through game profiles and integrations.
 12. Affordable scalability: optimise for eight, design for twenty, explore forty.
-13. Capture at the machine, recognise and interpret in Pinball Connect. Cabinet capture firmware remains game-independent within supported display protocols; game profile changes do not require a firmware flash.
+13. Capture on the C6, match bounded accessory cues on the S3 and interpret game state in Plus. Cabinet capture firmware remains game-independent within supported display protocols; game profile changes do not require a firmware flash.
 14. Optional open local expansion: distribute full DMD data, CRC and timing to independent receive-only modules over a preferred RS-485 broadcast bus for 2–3 m cabinet runs. Network or server availability must not be needed for local expansion; acquisition integrity comes first.
 
 15. Real-time only where necessary: original gameplay remains entirely independent; capture meets the DMD interface deadlines, local expansion prioritises fresh responsive information, and Core prioritises integrity and recognition accuracy with sub-second normal interactive responsiveness. Establish full-frame reliability before optimising; preserve acquisition timestamps regardless of transport delay.
 
-16. Minimum viable cabinet firmware: implement only necessary acquisition, integrity, timing, efficient transport and essential diagnostics. Delegate game intelligence to Core or independent accessory modules. Measure and protect CPU, memory and acquisition timing headroom; avoid redundant protocol stacks and optional processing without demonstrated benefit.
+16. Keep C6 deadlines independent of S3 activity. Bound the S3 profile, local matching and queues. Plus owns OCR, game history and integration.
 17. Separate acquisition transport from product integration. Use a common transport-independent binary record model; direct WebSockets preferred for acquisition, MQTT retained as comparative candidate pending evidence. One selected network protocol in initial production firmware; no mandatory broker if direct transport selected.
 
 ## 5. Product boundaries
@@ -49,7 +51,8 @@ The product is not intended to compete head-to-head with Scorbit or recreate a c
 | Component | Responsibility | Timing |
 |---|---|---|
 | Pinball Capture (working component name) | Read-only acquisition, reconstruction, CRC, timing, loss-aware generic transport; no game recognition | Existing acquisition work adapted after contract approval |
-| Pinball Connect Core | Recognition, sessions, history, events, API and standalone UI | Initial product |
+| Pinball Connect | C6 acquisition plus S3 setup, one local profile, accessory triggers and opt-in streaming | Standalone product |
+| Pinball Connect Plus (Core) | Recognition, sessions, history, events, API and standalone UI | Initial product |
 | Pinball Connect for Home Assistant | Discovery, entities, dashboards and automations | First integration |
 | Pinball Connect Profiles | Game-specific recognition and feature definitions | Initial Fish Tales; extend later |
 | Pinball Connect Expansion | Optional independent local recognition and protected accessory control using the open RS-485 feed; may operate without Connect | Future; reserve architecture now |
@@ -61,7 +64,7 @@ Out of scope: global rankings, commercial tournament management, mandatory cloud
 
 ## 6. First milestone and success
 
-A working Fish Tales experience using existing capture hardware, local game monitoring, a standalone view and Home Assistant integration. Demonstrate reliable machine/session state and selected meaningful events before expanding score extraction and achievements. Anonymous play must work without user intervention. Develop Core and replay simulator first; then adapt capture firmware to the generic data contract with separate regression tests. Preserve the existing experimental Recogniser as a reference.
+Connect first demonstrates a verified offline trigger with no server or router. The Plus milestone is a working Fish Tales experience using existing capture hardware, local game monitoring, a standalone view and Home Assistant integration. Demonstrate reliable machine/session state and selected meaningful events before expanding score extraction and achievements. Anonymous play must work without user intervention. Develop Core and replay simulator first; then adapt capture firmware to the generic data contract with separate regression tests. Preserve the existing experimental Recogniser as a reference.
 
 Success means reliable operation, enjoyable home automations, clear uncertainty when recognition is incomplete, and affordable eight-machine operation demonstrated by testing. No specific hardware capacity or complete recognition coverage has yet been proven for Pinball Connect.
 

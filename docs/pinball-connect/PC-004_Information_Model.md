@@ -1,6 +1,12 @@
 # PC-004 — Information Model & Interface Specification
 
-**Revision:** 0.3 | **Date:** 2026-12-08 | **Status:** Logical model and candidate interface; not a frozen wire contract
+**Revision:** 0.5 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+
+**Product scope · [PC-008](PC-008_Product_Tiers.md).** Keep the owner’s machine identity separate from C6 source identity, daughterboard identity and profile revision. Plus owns durable game state.
+
+## Cabinet cue model
+
+A local profile has a profile ID, revision, geometry, reference data, trigger rules, integrity digest and compatible firmware range. A cue identifies the daughterboard, source device, source boot, capture epoch, profile revision, rule ID, terminal frame sequence and source timestamp. Deduplicate by those identities and rule occurrence. A cue is transient. Plus derives authoritative game events from verified frames independently. Never infer a score or award from an accessory firing.
 
 ## 1. Model
 
@@ -59,7 +65,7 @@ Examples: session.started/completed/interrupted; player.changed; score.observed;
 
 ## 5. Transport-independent acquisition and candidate MQTT mapping
 
-Separate generic raw device input from semantic product output. Game-specific recognition observations are internal to Core, not required from capture firmware. PC-006 defines transport-independent binary records and candidate WebSocket/MQTT mappings; direct WebSockets preferred pending qualification. The device-topic rows below apply only if MQTT is selected or used in tests; they are not required for WebSocket deployments. Core semantic MQTT topics are an independent optional integration.  PC-007 defines the optional local broadcast sharing pixel/CRC/time semantics. The existing experimental MQTT topics shall be reviewed but are not normative. Proposed namespace below, subject to design and validation. Broker permissions restrict publishers to their role/device; machine association happens in core. Use binary frames rather than base64 by default (encoding TBD).
+Separate generic raw device input from semantic product output. Authoritative game observations are internal to Core, not required from capture firmware. PC-006 defines transport-independent binary records and candidate WebSocket/MQTT mappings; direct WebSockets preferred pending qualification. The device-topic rows below apply only if MQTT is selected or used in tests; they are not required for WebSocket deployments. Core semantic MQTT topics are an independent optional integration.  PC-007 defines the optional local broadcast sharing pixel/CRC/time semantics. The existing experimental MQTT topics shall be reviewed but are not normative. Proposed namespace below, subject to design and validation. Broker permissions restrict publishers to their role/device; machine association happens in core. Use binary frames rather than base64 by default (encoding TBD).
 
 | Topic under `pinballconnect/v1/` | Producer | QoS / retention proposal |
 |---|---|---|

@@ -1,14 +1,20 @@
 # PC-006 — Capture Interface Contract (formerly Recogniser Interface Contract)
 
-**Revision:** 0.4 | **Date:** 2026-12-08 | **Status:** Agreed architectural direction; proposed wire details for review
+**Revision:** 0.5 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+
+**Product scope · [PC-008](PC-008_Product_Tiers.md).** PC-006 defines the game-independent frame input. Local recognition is downstream of this input. No local event changes the native image or replaces a frame.
 
 Supersedes the edge-recognition proposal in PC-006 rev 0.1 (preserved in Git history). See [PC-003](PC-003_Technical_Architecture.md), [PC-004](PC-004_Information_Model.md), [PC-005](PC-005_Development_Roadmap.md), [PC-007](PC-007_Local_Expansion_Interface.md).
 
 ## 1. Decision and scope
 
-Capture firmware is game-independent within supported DMD electrical/protocol families. Capture, validated pixel reconstruction, CRC32, sequence, timing, generic lossless data optimisation, signal and health reporting belong on the cabinet device. All product game recognition, OCR, profiles, inference, sessions, player attribution, achievement counts and durable history belong in Core. A profile update must not require firmware flashing. The existing D1 Recogniser remains an experimental baseline and source of algorithms/fixtures, not the production interface.
+Capture firmware is game-independent within supported DMD electrical/protocol families. Capture, validated pixel reconstruction, CRC32, sequence, timing, generic lossless data optimisation, signal and health reporting belong on the cabinet device. The daughterboard may verify local accessory cues against one profile. Authoritative recognition, OCR, sessions, player attribution, achievements and history belong in Plus. A profile update must not require firmware flashing. The existing D1 Recogniser remains an experimental baseline and source of algorithms/fixtures, not the production interface.
 
 Optional local modules receive full DMD data independently over the proposed PC-007 bus; they may recognise patterns locally for their own effects. Network compression does not alter that feed. Capture must not depend on network, broker or Core connectivity. No network, bus or UI task may block acquisition.
+
+### Two distinct links
+
+Use the [PC-006 grayscale v1.1 bench mapping](../../experiments/three-board-bench/PROTOCOL.md) on the one-way C6 UART. Do not send network handshakes to the C6. Preserve device, boot, epoch, sequence and source timing. The S3 fans out to independent local and optional network consumers. TCP 6006 is the bench transport. The following WebSocket and MQTT candidates concern only the Plus link. A network disconnect must not restart capture or interrupt local cues.
 
 ## 2. Evidence baseline
 
@@ -100,7 +106,7 @@ INT IDs preserve intent where possible; edge-specific observation responsibiliti
 | ID | Requirement / validation |
 |---|---|
 | INT-001/004/016 | Stable unique source identity; simultaneous same-title devices; eight-stream isolation |
-| INT-002/014 | Build/format/capability compatibility; profile compatibility in Core only |
+| INT-002/014 | Build/format/capability compatibility; validate each profile on its consuming tier |
 | INT-003 | Versioned bounded wire schema; malformed and oversized fixtures |
 | INT-005/006 | Deduplicate record retry, detect missing middle/tail and invalid repeat references |
 | INT-007 | Boot/capture epochs and 64-bit monotonic time; >72 min replay and restart tests |

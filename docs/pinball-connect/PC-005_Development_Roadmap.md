@@ -1,16 +1,27 @@
 # PC-005 — Development Roadmap & Validation Strategy
 
-**Revision:** 0.4 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.5 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+
+**Product scope · [PC-008](PC-008_Product_Tiers.md).** Deliver the cabinet path independently of Plus. D1–D6 cover the host and shared validation. Local triggers do not depend on the optional D7 full-frame bus.
 
 ## 1. Starting point and constraints
 
 Fish Tales is the first development target. Prior acquisition investigations established promising frame reconstruction and hashing, with timing sensitivity when network/display workloads compete with acquisition. The latest D1 MQTT Recogniser was reviewed in the reconciliation reports and PC-006 rev 0.1. Preserve that experimental baseline and port its tested recognition logic/templates to Core. It is not the target wire interface. Do not assume full-rate MQTT or WebSocket operation has been proven. Prefer direct WebSockets subject to controlled resource and reliability comparison. Protect existing firmware and experimental branches.
 
+## Cabinet qualification track
+
+| Gate | Requirements | Evidence required |
+|---|---|---|
+| V-CAB-01 | FR-CAB-001 | Phone setup and recovery on iOS and Android. Protect credentials before release. |
+| V-CAB-02 | FR-CAB-002/003 | Corrupt profile rejection, offline verified cue, CRC collision, repeated dwell and missing frame fixtures. |
+| V-CAB-03 | FR-CAB-004 | Compare classic and S3 across all eight profiles with PCP offline, slow and reconnecting. Record internal heap, queue peak, stalls and loss. |
+| V-CAB-04 | FR-CAB-005 | Spare-board power interruption during each update and independent rollback. |
+
 ## 2. Delivery increments
 
 | Increment | Deliverable | Exit gate |
 |---|---|---|
-| D0 — Baseline | Review PC-001–007, record central recognition and local expansion decisions, freeze network fixtures | Agreed v0.4 architecture; wire details remain open; evidence and open questions logged |
+| D0 — Baseline | Review PC-001–008, record split recognition and local expansion decisions, freeze network fixtures | Adopted v0.5 architecture; wire details remain open; evidence and open questions logged |
 | D1 — Foundation | Container skeleton, transport-neutral raw-frame ingestion, direct WebSocket candidate adapter and isolated MQTT comparison adapter, machine registry, schema fixtures, SQLite migrations, raw-frame replay simulator and ported Fish Tales recognition | Two independently identified simulated machines; standalone installation and repeatable tests |
 | D2 — First live milestone | Fish Tales state and health, session lifecycle, selected validated events, standalone dashboard and HA MQTT discovery | After Core replay passes, adapt capture firmware in separate branch; real machine demonstration, comparison against capture-only baseline; gaps visible |
 | D3 — Game tracking | Anonymous multiplayer, scores, turns, extra balls, session recovery, historical views | Annotated replay and real game tests; no invented values |

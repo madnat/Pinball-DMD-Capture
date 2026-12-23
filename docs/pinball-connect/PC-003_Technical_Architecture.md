@@ -1,15 +1,19 @@
 # PC-003 — Technical Architecture & Non-Functional Requirements
 
-**Revision:** 0.4 | **Date:** 2026-12-08 | **Status:** Draft for review
+**Revision:** 0.5 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+
+**Product scope · [PC-008](PC-008_Product_Tiers.md).** The cabinet boundary now includes two processors. Core refers to the optional Plus service. The same cabinet must work with it disconnected.
 
 ## 1. Architecture
 
-Agreed direction: single capture device per cabinet initially; central containerised core independent of the automation platform. Existing MQTT is experimental, not normative. Direct binary WebSockets preferred for acquisition, MQTT comparison candidate; choose by controlled reliability and resource tests. Product integration remains independently selectable (MQTT/REST/WebSocket/webhooks/adapters). No extra hardware purchase is assumed.
+One C6 and one ESP32-S3 N16R8 per machine. The daughterboard reads PC-006 v1.1 and may forward to a separate Plus host. Production transport remains subject to NET-01–10.
 
 ```mermaid
 flowchart TD
-  A[Original DMD controller] -->|Read-only signals| B[Cabinet capture device]
-  B -->|Direct WebSocket preferred, MQTT candidate| D[Pinball Connect Core]
+  A[Original DMD controller] -->|Read-only signals| B[Capture C6]
+  B -->|PC-006 v1.1| S[Connect S3]
+  S -->|Local cues| L[Accessory event receiver]
+  S -->|Opt-in frame stream| D[Pinball Connect Plus]
   D --> E[(Local persistent database)]
   D --> F[Standalone web UI / API]
   D -->|API, optional MQTT broker or adapters| G[Home Assistant / other adapters]
@@ -23,6 +27,7 @@ flowchart TD
 | Component | Responsibility | Constraint |
 |---|---|---|
 | Acquisition | Level-shifted read-only signals; frame reconstruction, hash, sequence, timing and quality | No network/UI processing may jeopardise capture |
+| Connect S3 | Provisioning, verified local cues, bounded profile import and forwarding | Offline operation without PCP. No OCR or durable sessions |
 | Transport | Bounded asynchronous publication, versioned topics, boot ID and sequence | Never block time-critical acquisition; report gaps |
 | Ingestion | Validate payload, route by machine, track connectivity and ordering | Reject malformed messages; isolate machines |
 | Recognition (Core) | Frame cache, known hashes/animation sequences, state-aware template OCR and game profiles | Preserve short events and durations; recognise uncertainty; profile updates never require capture firmware flashing |
@@ -55,7 +60,7 @@ Record action-to-evidence (where independently observable), evidence-to-capture,
 
 ### Buffer ownership and overload
 
-Preallocate acquisition-owned DMA buffers and bounded output queues/pools; immutable frames with explicit lifetime/ownership. Reserve acquisition and local capacity so a stalled network worker cannot exhaust shared memory or hold the local path. No allocation, blocking publish/enqueue, UART wait or consumer lock in the deadline-critical acquisition path. Copy or share validated data only when measured safe. Separate workers, bounded outboxes and measured high-water marks. Prefer short, fresh queues and no replay for RS-485; network transport may tolerate bounded delay/retries when useful. Report every known loss and uncertain interval; do not claim recovery of absent data. Recover at independently decodable full records. If single-ESP32 concurrency cannot meet gates, evaluate a separate communications processor or FPGA acquisition front end; no change selected now.
+Preallocate acquisition-owned DMA buffers and bounded output queues/pools; immutable frames with explicit lifetime/ownership. Reserve acquisition and local capacity so a stalled network worker cannot exhaust shared memory or hold the local path. No allocation, blocking publish/enqueue, UART wait or consumer lock in the deadline-critical acquisition path. Copy or share validated data only when measured safe. Separate workers, bounded outboxes and measured high-water marks. Prefer short, fresh queues and no replay for RS-485; network transport may tolerate bounded delay/retries when useful. Report every known loss and uncertain interval; do not claim recovery of absent data. Recover at independently decodable full records. Measure S3 memory and timing with stalled readers and disconnected Wi-Fi.
 
 ## 3. Deployment and proposed stack
 
@@ -116,7 +121,7 @@ Participants are not independent DMD streams. Four is a planning assumption, not
 
 ### Resource selection gate
 
-Compare the same source, acquisition code, hardware, build options, binary records, queue/age budgets, wireless conditions and security configuration. Reliability gates precede resource ranking: no added acquisition errors, explicit losses and recovery, acceptable verified delivery and latency. Among qualifying candidates favour worst-case timing margin, heap/stack headroom, CPU and simple deployment; do not optimise average utilisation at the expense of deadlines. Establish quantitative headroom thresholds from baseline measurements before qualification. No game-specific processing, LCD replica, local dashboard, base64 pixels, large history or redundant protocol stack in normal firmware. Reconstruction, batching and compression only when validated evidence and overall resource benefit justify them. Separate experimental builds; no second processor/FPGA commitment.
+Compare the same source, acquisition code, hardware, build options, binary records, queue/age budgets, wireless conditions and security configuration. Reliability gates precede resource ranking: no added acquisition errors, explicit losses and recovery, acceptable verified delivery and latency. Among qualifying candidates favour worst-case timing margin, heap/stack headroom, CPU and simple deployment; do not optimise average utilisation at the expense of deadlines. Establish quantitative headroom thresholds from baseline measurements before qualification. Only bounded accessory matching is permitted on the S3. Exclude game logic from the C6. Keep the cabinet UI limited to commissioning and diagnostics. Reconstruction, batching and compression only when validated evidence and overall resource benefit justify them. Separate experimental builds from production.
 
 ## 7. Open technical decisions
 
