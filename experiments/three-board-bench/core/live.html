@@ -8,7 +8,8 @@
 <nav><label>Test mode <select id="benchMode" style="padding:9px;border-radius:7px;background:#19232c;color:white;border:1px solid #738697"><option value="realistic" selected>Realistic · 2 s idle</option><option value="stress">Stress · no pause + faults</option></select></label><button id="test" class="active" disabled>Run board test</button><button id="continuous" disabled>Start continuous test</button><button id="stop" hidden>Stop after this run</button><button id="replay">Replay test pattern</button><button id="live">Live mirror</button><span id="result"></span></nav>
 <div id="night" style="background:#19232c;border-radius:9px;padding:14px 18px;margin-bottom:15px;line-height:1.7">
 <section><strong style="font-size:16px">Overnight diagnostics</strong><span id="phase"></span><a id="csv" hidden style="color:#ffbf84" download="pinball-runs.csv" href="/runs.csv">Download CSV</a></section>
-<div id="totals"></div><small id="errors"></small><div id="failure" style="color:#ffbf84"></div></div>
+<div id="health" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:12px 0"></div>
+<div id="verdict"></div><div id="totals"></div><small id="errors"></small><div id="failure" style="color:#ffbf84"></div></div>
 <style>
 #signalPanel{padding:13px 16px;margin:12px 0;background:#19232c;border-left:4px solid #ffad76;border-radius:6px}
 #signalPanel small{display:block;margin-bottom:4px}
@@ -74,7 +75,7 @@ function play(){
  if(mode){
   let us=(performance.now()-start)*1000%(frames.at(-1).uptime-frames[0].uptime+60000);
   let i=0;while(i+1<frames.length&&frames[i+1].uptime-frames[0].uptime<=us)i++;
-  show(frames[i]);el('stats').textContent='Synthetic · '+(i+1)+' / '+frames.length;
+  show(frames[i]);el('stats').textContent='Recorded · '+(i+1)+' / '+frames.length;
  }
  requestAnimationFrame(play)
 }
@@ -85,7 +86,7 @@ function signal(s){
  const entry=Object.entries(s.profiles||{}).filter(([,r])=>r.detected).at(-1);
  const [id,r]=entry||[];
  const active=s.status==='running'&&entry;
- el('signalLabel').textContent=mode?'Synthetic reference':active?'Detected signal':entry?'Last detected signal':'Detected signal';
+ el('signalLabel').textContent=mode?'Recorded reference':active?'Detected signal':entry?'Last detected signal':'Detected signal';
  el('machine').textContent=mode?'Replay · no machine identification':entry?(signals[r.detected]||'Unknown signal'):'Waiting for a signal';
  el('scheduled').textContent=!mode&&entry&&labels[id]?labels[id]:'—';
  el('signalInfo').textContent=mode?'Choose Live mirror to see the capture board’s detection.':entry?(details[r.detected]||'Unclassified input')+(r.samples?' · '+r.normal+' µs typical / '+r.peak+' µs longest · '+(r.lead??'—')+' µs marker delay · '+r.high+' µs high · '+r.overlap+' overlapping clocks · '+r.votes+'/'+r.samples+' scans':'')+(r.detected!==r.expected?' · Schedule mismatch':''):'Run board test to cycle through all eight emulator profiles.';
@@ -120,7 +121,16 @@ async function tick(){
   el('stop').disabled=requesting||s.stopping;
   el('phase').textContent=n.active&&s.stopping?'Stopping after this run':(n.state||'Ready');
   el('csv').hidden=!n.runs;
-  el('totals').textContent=n.started?[n.mode||'Previous',n.runs+' attempts',(n.runs-n.failed)+' passed',n.failed+' failed',n.frames+' frames',n.hits+' matched',n.complete+' sweeps'].join(' · '):'Repeats 800-frame tests until stopped. Keep Core running on the Mac.';
+  const health=el('health'); health.replaceChildren();
+  if(n.usb_warnings!=null){
+   for(const [label,key] of [['Capture / source','capture'],['Transport','transport'],['Recognition / profile','recognition'],['USB-only warnings','usb_warnings'],['Unresolved','unresolved']]){
+    const item=document.createElement('div');
+    item.style.cssText='padding:10px;background:#101920;border-radius:6px;border-left:3px solid '+(n[key]?(key==='usb_warnings'||key==='unresolved'?'#ffbf84':'#ff8578'):'#68d6bb');
+    item.textContent=label+' · '+n[key];health.append(item);
+   }
+  }
+  el('verdict').textContent=n.lastResult?'Last cycle · '+n.lastResult+' | C6 '+(n.receiver??'unknown')+' → bridge '+(n.bridge??'unknown')+' → Core '+n.core+' / 800 · USB reference '+n.usb+' · recorder overflows '+(n.overflows??'unknown'):'';
+  el('totals').textContent=n.started?[n.mode||'Previous',n.runs+' attempts',(n.runs-n.failed-(n.usb_warnings||0))+' clean',(n.usb_warnings||0)+' warnings',n.failed+' failed or unresolved',n.frames+' frames',n.hits+' matched',n.complete+' sweeps'].join(' · '):'Repeats 800-frame tests until stopped. Keep Core running on the Mac.';
   el('errors').textContent=n.started?'Started '+n.started.replace('T',' ')+' · Updated '+n.updated.replace('T',' ')+' · '+n.missing+' missing frames · '+n.gaps+' gaps · '+n.invalid+' invalid · '+n.connections+' reconnects · '+n.capture_errors+' capture errors · '+n.local_drops+' local drops':'';
   el('failure').textContent=n.lastFailure?'Last failure · '+n.lastFailure:'';
   el('flag').textContent=mode?'Replay · looping':'Live · '+s.status+(s.frames&&s.status!=='running'?' · last frame held':'');
@@ -131,7 +141,7 @@ async function tick(){
   if(!mode){
    show(s);el('stats').textContent=s.frames+' frames · '+s.segments+' segments · '+s.gaps+' gaps · '+s.invalid+' invalid · '+s.connections+' connections';
   }
- }catch{el('flag').textContent='Core unavailable';el('signalLabel').textContent='Offline · last displayed signal';el('test').disabled=true}
+ }catch{el('phase').textContent='Core offline · last saved results';el('continuous').disabled=true;el('stop').disabled=true;el('flag').textContent='Core unavailable';el('signalLabel').textContent='Offline · last displayed signal';el('test').disabled=true}
  setTimeout(tick,document.hidden?1500:mode?400:24)
 }
 play();tick()

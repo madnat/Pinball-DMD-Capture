@@ -56,8 +56,14 @@ Install pyserial in the Python environment. Join the bridge access point. Use `p
 | DMD_TAP_SERIAL | Yellow C6 USB UART serial number (wchusbserial) |
 | DMD_RX_SERIAL | Yellow native USB Serial/JTAG serial number |
 | DMD_ARCHIVE | Optional absolute directory for retained USB captures |
-| DMD_BRIDGE_PORT | Bridge console device path for overnight.py |
+| DMD_BRIDGE_PORT | Bridge console device path for the supervisor |
 
 Clicking **Run board test** or **Start continuous test** resets the emulator and then the receiver during the emulator's quiet startup. Leave their USB ports free. Realistic inserts seven 2 s idle periods. Stress switches immediately and sends three malformed probes. Both default to a 1 µs Whitestar lead. The standalone `python3 threeboard.py realistic --guarded` diagnostic restores the older 17 µs lead for one cycle.
 
-Core writes per-run CSV and latest totals under `outputs/timing-endurance`. For all three USB logs, set a fresh absolute DMD_ARCHIVE before launching Core and run `python3 -u overnight.py` in another shell with the same variables, redirecting its output to a local log. This starts Realistic continuous mode and opens the bridge console, which can reset the bridge. Use **Stop after this run** on the dashboard. Keep the host and network online. The optional `pressure.py` test needs Core stopped because it takes the sole TCP connection and resets the C6 boards.
+For continuous testing, run `python3 -u core/supervise.py` instead of live.py and redirect output to a local log. Opening the bridge port may restart the bridge. Wait for it to reconnect before starting. Use **Stop after this run** before exiting. Standalone live.py has no independent bridge logger and can report unresolved cycles. See [supervision and verdicts](core/ENDURANCE.md). The original overnight.py is a legacy alternative and must never compete for the same port.
+
+## First hardware release candidates
+
+- [Pinball-C6-Emulator v0.1.0-rc.1](https://github.com/madnat/Pinball-C6-Emulator/releases/tag/v0.1.0-rc.1)
+- [Pinball-C6-Capture v0.1.0-rc.1](https://github.com/madnat/Pinball-C6-Capture/releases/tag/v0.1.0-rc.1)
+- [Pinball-ESP32-Daughterboard v0.1.0-rc.1](https://github.com/madnat/Pinball-ESP32-Daughterboard/releases/tag/v0.1.0-rc.1)

@@ -14,10 +14,31 @@ def tap():
     name=next(p.device for p in serial.tools.list_ports.comports() if p.serial_number==tap_id and 'wchusbserial' in p.device)
     s=serial.Serial(None,2000000,timeout=.02,exclusive=True)
     s.port=name;s.dtr=s.rts=False
-    with s,(d/'wire.cobs').open('wb',buffering=0) as out:
-        s.rts=True;time.sleep(.15);s.rts=False
-        while not stop.is_set():
-            out.write(s.read(4096))
+    import queue,json
+    chunks=queue.Queue(256)
+    stats=dict(overflows=0,peak=0,bytes=0)
+    def writer():
+        with (d/'wire.cobs').open('wb') as out:
+            while (block:=chunks.get()) is not None:
+                out.write(block)
+    w=threading.Thread(target=writer,daemon=True)
+    w.start()
+    try:
+        with s:
+            s.rts=True;time.sleep(.15);s.rts=False
+            while not stop.is_set():
+                block=s.read(4096)
+                if not block:continue
+                stats.setdefault('first_ns',time.time_ns())
+                stats.update(last_ns=time.time_ns(),bytes=stats['bytes']+len(block))
+                try:chunks.put_nowait(block)
+                except queue.Full:stats['overflows']+=1
+                stats['peak']=max(stats['peak'],chunks.qsize())
+    except Exception as e:stats['error']=str(e)
+    finally:
+        chunks.put(None,timeout=3)
+        w.join(4)
+        (d/'tap.json').write_text(json.dumps(stats))
 thread=threading.Thread(target=tap,daemon=True)
 
 armed=False

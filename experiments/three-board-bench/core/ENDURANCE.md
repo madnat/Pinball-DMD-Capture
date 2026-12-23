@@ -1,0 +1,9 @@
+# Supervised endurance testing · 23 December 2026 GMT
+
+The reference Mac uses a local launchd job named local.pinball.bench. On a new checkout run `python3 -u core/supervise.py` with the environment described in the README. The supervisor owns the bridge monitor and starts live.py on http://127.0.0.1:8606/. The job is loaded for this login session. Stop continuous testing from Core before unloading the job. The Stop button clears the restart request and allows the current cycle to finish. Avoid simultaneous manual USB readers.
+
+The supervisor checks Core every three seconds. A dead process, 30 seconds of HTTP unavailability or a cycle older than 125 seconds triggers recovery. A new CSV segment starts once fresh bridge telemetry and idle Core return. Waiting for a missing network does not trigger repeated hardware resets. Keep the Mac logged in and connected to the private bench AP.
+
+Under outputs/timing-endurance, latest.json describes the current segment. Each runs-*.csv has a matching directory with numbered cycles. The compressed evidence contains both lists of boot, epoch, sequence and grayscale CRC, C6 diagnostics, bridge counter snapshots and USB recorder statistics. The wire recording is independently decodable. supervisor.log contains timestamped bridge output. Interrupted summaries have a .interrupted.json suffix. Interrupted in-flight temporary recordings may be incomplete.
+
+USB-only requires a damaged reference with full capture, healthy bridge deltas, complete recognised profiles and clean Core transport. Inadequate evidence stays unresolved. Source or acquisition shortfalls cannot identify which C6 missed an image. The profile table counts Core results independently of USB. Queue peak on bridge NET lines is a lifetime high-water mark. Use FLOW exhausted deltas for individual sweeps.

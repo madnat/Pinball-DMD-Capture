@@ -6,6 +6,7 @@ from stream import Stream,packet
 from codec import serial_frame
 from recognition import Matcher,replay
 import subprocess,sys,endurance,models
+from usb_check import identity
 matcher=Matcher()
 busy=threading.Lock()
 def test(mode):
@@ -74,6 +75,7 @@ def monitor(host,folder):
                                 view['segments']+=1
                                 print('Segment',x['width'],x['height'],x['sequence'],flush=True)
                             if view.get('busy'):view.update(test='Receiving live frames')
+                            endurance.network.append(identity(x))
                             match=matcher.step(x)
                             view.update(**match,profiles=results.frame(x,match),status='running',frames=view['frames']+1,w=x['width'],h=x['height'],
                                 seq=str(x['sequence']),uptime=str(x['timestamp']),pixels=base64.b64encode(raw[120:-4]).decode(),
@@ -93,6 +95,7 @@ class Page(BaseHTTPRequestHandler):
             or self.headers.get('Origin')!='http://127.0.0.1:8606' or self.headers.get('X-Bench')!='run'):
             self.send_error(403);return
         if self.path=='/stop':
+            endurance.intent.unlink(missing_ok=True)
             endurance.stop.set()
             self.send_response(202);self.end_headers();return
         mode=self.headers.get('X-Mode','realistic')
@@ -102,6 +105,7 @@ class Page(BaseHTTPRequestHandler):
             self.send_error(409);return
         view.update(busy=True,mode=mode)
         if self.path=='/continuous':
+            endurance.intent.write_text(mode)
             endurance.stop.clear()
             threading.Thread(target=endurance.run,args=(view,busy,mode),daemon=True).start()
         else:threading.Thread(target=test,args=(mode,),daemon=True).start()
