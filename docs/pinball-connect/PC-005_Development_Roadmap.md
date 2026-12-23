@@ -1,6 +1,6 @@
 # PC-005 — Development Roadmap & Validation Strategy
 
-**Revision:** 0.5 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+**Revision:** 0.6 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
 
 **Product scope · [PC-008](PC-008_Product_Tiers.md).** Deliver the cabinet path independently of Plus. D1–D6 cover the host and shared validation. Local triggers do not depend on the optional D7 full-frame bus.
 
@@ -16,6 +16,7 @@ Fish Tales is the first development target. Prior acquisition investigations est
 | V-CAB-02 | FR-CAB-002/003 | Corrupt profile rejection, offline verified cue, CRC collision, repeated dwell and missing frame fixtures. |
 | V-CAB-03 | FR-CAB-004 | Compare classic and S3 across all eight profiles with PCP offline, slow and reconnecting. Record internal heap, queue peak, stalls and loss. |
 | V-CAB-04 | FR-CAB-005 | Spare-board power interruption during each update and independent rollback. |
+| V-CAB-05 | FR-CAB-006/007 | Verify cold boot, one-shot re-entry, wrong credentials, no automatic portal during outages, timeout with and without settings, PCP isolation and recovery. Test boot-held input, bounce, cancellation and confirmed erase. Compare heap and queue peaks in both modes. |
 
 ## 2. Delivery increments
 

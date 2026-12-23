@@ -1,19 +1,19 @@
 # Pinball Connect — design baseline
 
-**Revision:** 0.5 | **Date:** 2026-12-23 | **Status:** Two-tier architecture adopted. Hardware qualification pending | **Product name:** Pinball Connect and Pinball Connect Plus
+**Revision:** 0.6 | **Date:** 2026-12-23 | **Status:** Two-tier architecture adopted. Hardware qualification pending | **Product name:** Pinball Connect and Pinball Connect Plus
 
 Pinball Connect brings traditional pinball machines into the smart home. This pack defines the initial product direction, not a claim of implemented functionality. Home Assistant is the first integration, not a dependency of the core service.
 
 | ID | Document | Purpose | Revision |
 |---|---|---|---|
 | PC-001 | [Product Definition & Vision](PC-001_Product_Definition.md) | Why, audience, boundaries | 0.5 |
-| PC-002 | [Functional Requirements](PC-002_Functional_Requirements.md) | What the product shall do | 0.5 |
-| PC-003 | [Technical Architecture & NFRs](PC-003_Technical_Architecture.md) | Components, hosting, quality attributes | 0.5 |
+| PC-002 | [Functional Requirements](PC-002_Functional_Requirements.md) | What the product shall do | 0.6 |
+| PC-003 | [Technical Architecture & NFRs](PC-003_Technical_Architecture.md) | Components, hosting, quality attributes | 0.6 |
 | PC-004 | [Information Model & Interfaces](PC-004_Information_Model.md) | Entities, events, proposed contracts | 0.5 |
-| PC-005 | [Development Roadmap & Validation](PC-005_Development_Roadmap.md) | Delivery, tests, traceability | 0.5 |
+| PC-005 | [Development Roadmap & Validation](PC-005_Development_Roadmap.md) | Delivery, tests, traceability | 0.6 |
 | PC-006 | [Capture Interface Contract](PC-006_Recogniser_Interface_Contract.md) | Transport-independent raw-frame contract; WebSocket preferred, MQTT comparator (legacy filename retained) | 0.5 |
 | PC-007 | [Local Expansion Interface](PC-007_Local_Expansion_Interface.md) | Optional independent RS-485 full-frame broadcast | 0.5 |
-| PC-008 | [Product tiers and memory budget](PC-008_Product_Tiers.md) | Adopted product boundary, N16R8 and qualification gates | 0.5 |
+| PC-008 | [Product tiers and memory budget](PC-008_Product_Tiers.md) | Adopted product boundary, N16R8 and qualification gates | 0.6 |
 
 ## Reading conventions
 
@@ -24,6 +24,8 @@ Pinball Connect brings traditional pinball machines into the smart home. This pa
 - TBD means an unresolved decision; unknown observations must not be converted to zero or false.
 
 ## Current decision
+
+Revision 0.6 separates S3 commissioning and operation. See [button timing and reset](PC-008_Product_Tiers.md#commissioning-and-factory-reset).
 
 Start with [PC-008](PC-008_Product_Tiers.md). Connect is a standalone C6 and S3 cabinet product. Pinball Connect Plus (PCP, previously Core) is an optional host. Local cues are independent of Plus. Plus owns authoritative game records. Release status is separate from architectural approval. Keep the classic ESP32 as a regression reference.
 

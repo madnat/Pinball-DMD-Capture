@@ -1,5 +1,5 @@
 # Pinball Connect and Pinball Connect Plus
-PC-008 · Adopted product architecture · Revision 0.5 · 23 December 2026
+PC-008 · Adopted product architecture · Revision 0.6 · 23 December 2026
 
 **Decision.** Build one cabinet product per machine. Make Plus an optional local service that adds recognition, history and multi-machine integration. The same daughterboard and firmware support both tiers. Turning off Plus leaves all standalone features available.
 
@@ -49,16 +49,29 @@ Only the three image sizes and synthetic bench profiles have been exercised end 
 
 **Transport decision.** Keep TCP 6006 for bench compatibility. Qualify one authenticated production connection with version negotiation, reconnect handling, watermarks and explicit loss reporting. Compare WebSocket and MQTT per PC-005. Avoid shipping both acquisition transports. Home Assistant MQTT is a separate Plus function.
 
-**Commissioning decision.** The open HTTP setup prototype has a five-minute boot window. It permits nearby access and can expose submitted credentials. Its timeout does not meet PC-003 authenticated configuration requirements. Decide on physical setup activation and protected credential transfer before production.
+### Commissioning and factory reset
+
+The S3 owns both modes. A configured cold boot enters operation directly. Setup is automatic only without valid settings. Hold the dedicated normally open GPIO4-to-GND switch to request a one-time commissioning restart. The LED uses GPIO21 and capture UART RX uses GPIO18. Confirm all pins before assembly.
+
+| Gesture | Feedback and outcome |
+|---|---|
+| Under 3 seconds | No change outside the confirmation window |
+| 3 to under 10 seconds | Steady pale blue. Release for setup without erasing settings |
+| 10 to under 20 seconds | Steady red. Release and tap for 80–1,000 ms within five seconds while red flashes to reset |
+| 20 seconds or more, boot-held input or confirmation timeout | Ignore or cancel |
+
+Commissioning lasts up to five minutes. Settings save or explicit exit restarts a configured unit in operation. At timeout, a configured unit reboots normally and a blank unit closes Wi-Fi until the next setup gesture or power cycle. Reset clears customer Wi-Fi and PCP preferences, retaining hardware identity. The C6 never depends on this transition.
+
+The one-client HTTP prototype still exposes credentials and administrative actions to nearby users during setup. Physical activation narrows exposure. Authenticated configuration and protected transfer remain release gates. See [firmware and acceptance procedure](https://github.com/madnat/Pinball-ESP32-Daughterboard/blob/0412f674f934a3f85d821cc47af0c7883efab0e7/COMMISSIONING.md).
 
 ## 4. Measured baseline and application budget
 
-The unflashed classic ESP32 development image is 865,712 bytes (845.42 KiB). Its 1,024 KiB application partition has 178.58 KiB free. The current 4 MiB chip has 2.94 MiB outside the existing partition layout. The 17% indicator describes one application partition. The separate ESP-IDF 6.0.2 ESP32-S3 build with commissioning uses 884,592 bytes (863.86 KiB), or 21.09% of one 4 MiB slot. The slot retains 3,232.14 KiB. This is a compile result. Runtime memory, hardware and RF behaviour remain untested.
+The unflashed classic ESP32 development image is 866,688 bytes (846.38 KiB). Its 1,024 KiB application partition has 177.62 KiB free. The current 4 MiB chip has 2.94 MiB outside the existing partition layout. The 17% indicator describes one application partition. The separate ESP-IDF 6.0.2 ESP32-S3 build with commissioning uses 892,032 bytes (871.13 KiB), or 21.27% of one 4 MiB slot. The slot retains 3,224.88 KiB. This is a compile result. Runtime memory, hardware and RF behaviour remain untested.
 
 | Application component | KiB per image | Evidence |
 |---|---:|---|
-| Existing firmware, including commissioning | 864 | Rounded up from S3 build |
-| SDK and board variation | 160 | Allowance bringing baseline to 1 MiB |
+| Existing firmware, including commissioning | 872 | Rounded up from S3 build |
+| SDK and board variation | 152 | Allowance bringing baseline to 1 MiB |
 | Production transport, authentication and recovery | 384 | Estimate |
 | Signed updates, configuration migration and rollback | 192 | Estimate |
 | Profile importer and local matcher | 320 | Estimate |
@@ -96,7 +109,7 @@ The web page is already included in the image. The profile banks store data only
 
 **Internal RAM.** The existing UART ring needs 32 KiB. Eight 3,200-byte slots use 25 KiB, decoded scratch 12 KiB and the input record about 3.12 KiB. The minimum data path is about 72.1 KiB before stacks, queue metadata, Wi-Fi and system allocations. At 24 internal slots this rises to about 122.1 KiB. Keep the initial eight internal. Test moving the other 16 to PSRAM only if needed. Do not add these estimates to the linker report because static buffers overlap.
 
-The classic build map reports 77,167 bytes static DRAM and 92,979 bytes IRAM. A running older bridge sample recorded 64,696 bytes minimum free internal heap. None of these measures runtime headroom for the new portal or the S3. Initial engineering targets are at least 64 KiB minimum free internal heap, a 32 KiB largest free block and 25% unused stack per task in stress tests. These are proposed thresholds to validate, not measured results.
+The earlier 0.5 classic build map reports 77,167 bytes static DRAM and 92,979 bytes IRAM. A running older bridge sample recorded 64,696 bytes minimum free internal heap. None of these measures runtime headroom for the new portal or the S3. Initial engineering targets are at least 64 KiB minimum free internal heap, a 32 KiB largest free block and 25% unused stack per task in stress tests. These are proposed thresholds to validate, not measured results.
 
 **Plus host.** Start benchmarking with two CPU cores, 2 GiB service RAM and 16 GiB local storage excluding recordings. These are test allocations, not a guaranteed machine count. At the largest geometry one 3,196-byte record at 60 fps uses about 658 MiB per hour per machine before controls and file overhead. Eight simultaneous streams need roughly 5.14 GiB per hour. Keep continuous raw recording off by default. Retain structured events and use explicit capture windows.
 
@@ -120,7 +133,7 @@ Prototype with a carrier populated with the exact 1U-N16R8 module if available. 
 
 ## 8. Evidence and traceability
 
-Prior design baseline PC-001 through PC-007 revision pack 0.4, especially FR-MCH-001/005, FR-PRF-001, FR-CAP-001/002, NFR-RES-001, NFR-SEC-001, NFR-TRN-001 and INT-023/024. The newer PC-006 grayscale v1.1 draft governs the daughterboard link. Local measurements come from work/rc1/openportal.log, the corresponding ESP-IDF partition table and map, and the bridge main.cpp and wifi.hpp buffers. The current commissioning prototype has only been tested offline. S3 results come from the development build and decoded partition table. The classic ESP32 running RC1 stays the hardware reference.
+Prior design baseline PC-001 through PC-007 revision pack 0.4, especially FR-MCH-001/005, FR-PRF-001, FR-CAP-001/002, NFR-RES-001, NFR-SEC-001, NFR-TRN-001 and INT-023/024. The newer PC-006 grayscale v1.1 draft governs the daughterboard link. Local measurements come from work/rc1/modes-esp32.log and modes-esp32s3.log, the corresponding ESP-IDF partition table and map, and the bridge main.cpp and wifi.hpp buffers. The current commissioning prototype has only been tested offline. S3 results come from the development build and decoded partition table. The classic ESP32 running RC1 stays the hardware reference.
 
 - [Previous architecture and roadmap](https://github.com/madnat/Pinball-DMD-Capture/tree/36de0b301d94bb8663b9363bead6c8c99ad37db8/docs/pinball-connect)
 - [Espressif WROOM-1 and WROOM-1U module specifications](https://www.espressif.com/sites/default/files/documentation/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf#page=3)

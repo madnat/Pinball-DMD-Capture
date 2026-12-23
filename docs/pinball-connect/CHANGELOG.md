@@ -27,3 +27,7 @@ Review and resolve requirements, review PC-006/007 and their open decisions, con
 ## 0.5 — 2026-12-23 — Two-tier architecture adopted
 
 Added PC-008. Updated PC-001 through PC-007 for Connect and optional Plus. The C6 retains game-independent sensing. The N16R8 daughterboard owns setup, bounded accessory cues and optional forwarding. Plus owns authoritative recognition, history and integrations. Added FR-CAB-001 through 005 and V-CAB-01 through 04. The S3 build and storage plan have offline evidence only. The classic ESP32 remains the reference.
+
+## 0.6 — 2026-12-23 — Physical commissioning and reset
+
+Updated PC-002, PC-003, PC-005 and PC-008. Added FR-CAB-006/007 and V-CAB-05. Configured S3 units start without a setup network. Added the GPIO4 button, two-step reset, bounded setup window, new build measurements and recovery tests. No C6 change. Physical validation pending.

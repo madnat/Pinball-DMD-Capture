@@ -1,6 +1,6 @@
 # PC-003 — Technical Architecture & Non-Functional Requirements
 
-**Revision:** 0.5 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+**Revision:** 0.6 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
 
 **Product scope · [PC-008](PC-008_Product_Tiers.md).** The cabinet boundary now includes two processors. Core refers to the optional Plus service. The same cabinet must work with it disconnected.
 
@@ -21,6 +21,22 @@ flowchart TD
   D -. Optional future events .-> H
   H -. Local protected drivers .-> I[Accessory lights / motors / animations]
 ```
+
+### S3 operating boundary
+
+The C6 begins acquisition independently. Keep the single PC-006 UART and common ground. Reserve space for a future return channel at PCB layout review. Leave it unconnected and unassigned for now. No C6 setup, reset or credential handling is required.
+
+One S3 image selects its role on boot. An unconfigured board or a one-use software restart request enters commissioning. A configured board otherwise enters operating mode, including after a failed Wi-Fi join. Do not persist a permanent setup flag. A successful save restarts with the new settings.
+
+| Service | Commissioning | Operation |
+|---|---|---|
+| UART validation, status LED, button, USB status | Active | Active |
+| Setup network, captive DNS, HTTP, user scans | Five-minute window | Disabled |
+| Customer station | Check saved network if configured | Reconnect as needed |
+| PCP stream and dynamic queue | Suspended | Only when enabled |
+| Local matcher and accessory output | Disabled | Future operating functions |
+
+This saves runtime resources. Both paths occupy application flash. Keep a dedicated recovery image as a future option pending measured need. Current slots remain A/B. See [PC-008](PC-008_Product_Tiers.md) for physical controls.
 
 ## 2. Component responsibilities
 

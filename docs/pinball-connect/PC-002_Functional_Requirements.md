@@ -1,6 +1,6 @@
 # PC-002 — Functional Requirements Specification
 
-**Revision:** 0.5 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
+**Revision:** 0.6 | **Date:** 2026-12-23 | **Status:** Architecture adopted. Detailed interfaces and performance targets subject to qualification.
 
 **Product scope · [PC-008](PC-008_Product_Tiers.md).** FR-CAB applies to Connect. The session, player, achievement, history, dashboard and integration requirements apply to Plus. Device identity, continuity and health span both tiers.
 
@@ -56,6 +56,8 @@ Owner installs a capture device and service, associates a physical machine with 
 | FR-CAB-003 | Must | Verify scene and short sequence triggers offline. Deduplicate dwell frames and cancel partial sequences on loss or epoch change. |
 | FR-CAB-004 | Must | Isolate PCP and accessory queues. Losing PCP must not stop local matching or delay the C6. Report uncertain intervals explicitly. |
 | FR-CAB-005 | Must | Verify firmware authenticity and recovery after interrupted updates. Restore firmware and profile independently. |
+| FR-CAB-006 | Must | Boot configured units into station-only operation. Allow one deliberate commissioning session without erasing credentials. Never reopen setup solely on network failure. |
+| FR-CAB-007 | Must | Provide a local button with a separate reset confirmation, cancellation and stuck-button protection. Preserve device identity. |
 
 ## 3. Fish Tales candidate feature catalogue
 
